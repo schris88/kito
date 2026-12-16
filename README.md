@@ -2,6 +2,12 @@
 
 Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** (`ESP32-C6FH8`, 8 MB flash, 172×320 ST7789 display, rotated 180° for the cat enclosure) desk companion.
 
+## Product
+
+| Kito with idle anime eyes | Kito in the German reading word game | CAD exploded view of the enclosure |
+| --- | --- | --- |
+| ![Kito showing the idle anime cat eyes](product-eyes.jpg) | ![Kito showing the reading word game with syllable arcs](product-reading-game.jpg) | ![Exploded CAD view of the cat enclosure, LCD module, boost converter, switch, USB-C plug and ear button](cad-exploded-view.jpg) |
+
 ## Features
 
 - **Animated Anime Cat Eyes (`cat_eyes.h`, `tools/build_cat_eyes.py`):** 14 kawaii 320×172 cel-shaded anime cat-eye animations (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup`, plus 7 reading-reward cheer clips `cheer_stars`, `cheer_hearts`, `cheer_party`, `cheer_rainbow`, `cheer_wink`, `cheer_fireworks`, `cheer_magic`), with calm 2.5–5.5 s natural pauses between idle blinks and evening `sleepy` bias from 19:00–19:59.
@@ -44,7 +50,7 @@ Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** 
 
 ## Wi-Fi Configuration
 
-Wi-Fi networks are configured in `NETZE[]` inside [`esp32-c6-cat.ino`](esp32-c6-cat.ino), with **`Fritz 7520_2,4`** set first for immediate connection on boot and **`Rothfuss`** as fallback. Edit that array in the sketch before flashing if you want to change SSIDs or credentials.
+On a freshly flashed board (empty NVS) the firmware starts a setup portal: the board opens its own access point, you join it from your phone and open `http://192.168.4.1`, enter your SSID + password, and tap Connect. The values are stored in NVS and reused on every later boot. To change or reset them, edit the `NETZE[]` factory fallback in [`esp32-c6-cat.ino`](esp32-c6-cat.ino) before flashing, or send `wifi forget` over serial to clear the stored config and re-enter the portal.
 
 ## Build & Upload (`arduino-cli`)
 
