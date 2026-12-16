@@ -6,11 +6,16 @@
   BOOT-Taste (kurz): Augen -> Stundenplan -> Wetter -> Augen (30 s Timeout)
   BOOT-Taste (lang >= 700 ms): Lesespiel starten / beenden (kurz: naechstes Wort, 180 s / 3 Min. Timeout)
   Stundenplan Klasse 1b (ab 14 Uhr der von morgen), Wortschatz in woerter.h.
+  WLAN: fresh flash -> Setup-Portal (phone joins the board's own AP, opens http://192.168.4.1,
+        enters SSID+password; stored in NVS, reused on next boot).
 */
 
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <Preferences.h>
 #include <ArduinoJson.h>
 #include <time.h>
 #include <esp_system.h>
@@ -34,6 +39,16 @@ const Netz NETZE[] = {
 };
 const int NETZ_ANZAHL = sizeof(NETZE) / sizeof(NETZE[0]);
 
+// WLAN-Config (NVS) + Setup-Portal. NETZE = factory fallback used only while no config is stored.
+Preferences prefs;
+WebServer server;
+DNSServer dnsServer;
+String cfgSsid, cfgPass;
+bool setupDone = false;
+bool requestSetup = false;
+String portalStatus = "waiting";
+bool haveConfig() { return cfgSsid.length() > 0; }
+
 const char* ORT_NAME = "Tamm";
 const float ORT_LAT  = 48.919820;
 const float ORT_LON  = 9.114780;
@@ -44,6 +59,13 @@ enum WetterTyp {
   WX_SONNIG, WX_HEITER, WX_BEWOELKT, WX_NEBEL,
   WX_REGEN, WX_SCHNEE, WX_FROST, WX_GEWITTER, WX_NACHT
 };
+
+// Explicit Prototypes (enum-typed params must not rely on auto-prototypes)
+void fachFarben(Fach f, uint16_t &bg, uint16_t &border);
+void zeichneFachKarte(Fach f, uint8_t anzahl, int x, int y, int w, int h);
+WetterTyp bestimmeWetterTyp(int c, float temp, bool isDay);
+const char* wetterTypName(WetterTyp typ);
+void effektiveWetterDaten(WetterTyp &typ, float &temp, float &tmin, float &tmax);
 
 // Zeile 0 = Sonntag ... 6 = Samstag, max. 6 Stunden
 const Fach STUNDENPLAN[7][6] = {
@@ -1245,6 +1267,17 @@ void serialTick(unsigned long jetzt) {
           wetterDemoTyp = idx;
           wetterStart(jetzt);
           Serial.printf("Wetter-Demo %d: %s\n", idx, wetterTypName((WetterTyp)idx));
+        } else if (strcmp(sbuf, "wifi setup") == 0) {
+          requestSetup = true;
+          Serial.println("WLAN: Setup-Portal requested");
+        } else if (strcmp(sbuf, "wifi forget") == 0) {
+          prefs.begin("kito", false);
+          prefs.remove("ssid"); prefs.remove("pass");
+          prefs.end();
+          cfgSsid = ""; cfgPass = "";
+          Serial.println("WLAN: config cleared (next boot -> Setup-Portal)");
+        } else if (strcmp(sbuf, "wifi show") == 0) {
+          Serial.printf("WLAN cfg ssid=[%s] pass=[%s]\n", cfgSsid.c_str(), cfgPass.c_str());
         }
       }
       slen = 0;
@@ -1279,18 +1312,158 @@ void seiteWechseln(int s) {
   }
 }
 
-// ---------- WLAN (probiert die Netze abwechselnd) ----------
+// ---------- WLAN-Config + Setup-Portal ----------
+// A freshly flashed board (empty NVS) starts its own open Access-Point "Kito-Setup" with
+// DHCP+DNS. The smartphone joins that AP, the captive portal opens http://192.168.4.1, the
+// user enters SSID+password and taps Connect. The board stores them in NVS and joins the real
+// network. (Bluetooth is possible on the C6 but heavy and needs a custom app; the WiFi portal
+// works with any phone browser.)
+String htmlAttrEscape(const String &s) {
+  String out;
+  out.reserve(s.length() + 8);
+  for (size_t i = 0; i < s.length(); i++) {
+    char c = s[i];
+    if (c == '&') out += "&amp;";
+    else if (c == '"') out += "&quot;";
+    else if (c == '<') out += "&lt;";
+    else if (c == '>') out += "&gt;";
+    else out += c;
+  }
+  return out;
+}
+
+String buildPortalHtml() {
+  String defSsid = cfgSsid.length() > 0 ? cfgSsid : String(NETZE[0].name);
+  String defPass = cfgPass.length() > 0 ? cfgPass : String(NETZE[0].passwort);
+  String html = F("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Kito WLAN-Setup</title><style>body{font-family:sans-serif;padding:18px;max-width:480px;margin:auto}label{display:block;margin:10px 0 4px}input{width:100%;box-sizing:border-box;padding:8px}button{margin-top:14px;padding:10px 18px}</style></head><body><h2>Kito WLAN-Setup</h2><p>Enter your WiFi network (SSID) and password, then tap Connect.</p><form method=POST action=/save><label>SSID<input name=ssid value=\"");
+  html += htmlAttrEscape(defSsid);
+  html += F("\"></label><label>Password<input type=password name=pass value=\"");
+  html += htmlAttrEscape(defPass);
+  html += F("\"></label><button>Connect</button></form></body></html>");
+  return html;
+}
+
 int netzIndex = 0;
 unsigned long letzterWlanVersuch = 0;
 unsigned long wlanVerbundenSeit = 0;
 
+void loadConfig() {
+  prefs.begin("kito", false);
+  cfgSsid = prefs.getString("ssid", "");
+  cfgPass = prefs.getString("pass", "");
+  prefs.end();
+}
+
+void saveConfig(const String &ssid, const String &pass) {
+  prefs.begin("kito", false);
+  prefs.putString("ssid", ssid);
+  prefs.putString("pass", pass);
+  prefs.end();
+  cfgSsid = ssid;
+  cfgPass = pass;
+}
+
+void handleRoot() { server.send(200, "text/html", buildPortalHtml()); }
+void handleNotFound() { server.send(200, "text/html", buildPortalHtml()); }
+
+void handleSave() {
+  String ssid = server.arg("ssid");
+  String pass = server.arg("pass");
+  ssid.trim();
+  if (ssid.length() == 0 || ssid.length() > 63 || pass.length() > 63) {
+    portalStatus = "failed";
+    server.send(200, "text/html", buildPortalHtml());
+    return;
+  }
+  saveConfig(ssid, pass);
+  setupDone = true;
+  portalStatus = "saved";
+  server.send(200, "text/html", "<!doctype html><html><body><h2>Connected</h2><p>Kito saved the network and joins it now.</p></body></html>");
+}
+
+void drawSetupScreen() {
+  gfx->fillScreen(SCHWARZ);
+  gfx->setFont(NULL);
+  textMitte("Kito WLAN-Setup", 14, 2, WEISS);
+  textMitte("WiFi: Kito-Setup", 46, 1, GELB);
+  textMitte("open on your phone:", 66, 1, GRAU);
+  textMitte("http://192.168.4.1", 84, 1, GELB);
+  textMitte("enter SSID + password & Connect", 110, 1, GRAU);
+  const char* st = (portalStatus == "saved") ? "saved, joining..." :
+                   (portalStatus == "failed") ? "invalid, try again" : "waiting for phone...";
+  textMitte(st, 140, 1, BLAU);
+}
+
+bool runSetupPortal() {
+  setupDone = false;
+  portalStatus = "waiting";
+  WiFi.setAutoReconnect(false);
+  WiFi.disconnect(true, false);
+  delay(150);
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("Kito-Setup");
+  delay(300);
+  dnsServer.start(53, "*", WiFi.softAPIP());
+  server.on("/", handleRoot);
+  server.on("/save", HTTP_POST, handleSave);
+  server.onNotFound(handleNotFound);
+  server.begin();
+  Serial.println("Setup-AP \"Kito-Setup\" up, serving http://192.168.4.1");
+
+  String lastDrawnStatus = "";
+  unsigned long start = millis();
+  while (!setupDone && millis() - start < 300000) {
+    dnsServer.processNextRequest();
+    server.handleClient();
+    if (portalStatus != lastDrawnStatus) {
+      lastDrawnStatus = portalStatus;
+      drawSetupScreen();
+      gfx->flush();
+    }
+    delay(20);
+  }
+  if (setupDone) {
+    drawSetupScreen();
+    gfx->flush();
+    unsigned long flushStart = millis();
+    while (millis() - flushStart < 800) {
+      dnsServer.processNextRequest();
+      server.handleClient();
+      delay(10);
+    }
+  }
+  dnsServer.stop();
+  server.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_OFF);
+  delay(250);
+  WiFi.mode(WIFI_STA);
+  delay(150);
+  WiFi.setAutoReconnect(true);
+  return setupDone;
+}
+
 void wlanVersuch() {
-  const Netz &n = NETZE[netzIndex];
-  Serial.printf("Versuche WLAN \"%s\"\n", n.name);
-  WiFi.disconnect();
-  delay(100);
-  WiFi.begin(n.name, n.passwort);
-  netzIndex = (netzIndex + 1) % NETZ_ANZAHL;
+  String name, pass;
+  if (haveConfig()) {
+    name = cfgSsid;
+    pass = cfgPass;
+  } else {
+    const Netz &n = NETZE[netzIndex];
+    name = n.name;
+    pass = n.passwort;
+    netzIndex = (netzIndex + 1) % NETZ_ANZAHL;
+  }
+  Serial.printf("Versuche WLAN \"%s\"\n", name.c_str());
+  WiFi.setAutoReconnect(false);
+  WiFi.disconnect(false, false);
+  delay(200);
+  if (WiFi.getMode() != WIFI_STA) {
+    WiFi.mode(WIFI_STA);
+    delay(150);
+  }
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(name.c_str(), pass.c_str());
   letzterWlanVersuch = millis();
 }
 
@@ -1319,12 +1492,21 @@ void setup() {
   gif.begin(GIF_PALETTE_RGB565_LE);
   starteKito("startup");
 
+  loadConfig();
   WiFi.onEvent(wlanEreignis);
   WiFi.mode(WIFI_STA);
   int n = WiFi.scanNetworks();
   for (int i = 0; i < n; i++)
     Serial.printf("SCAN: %-24s Kanal %2d  %4d dBm\n", WiFi.SSID(i).c_str(), WiFi.channel(i), WiFi.RSSI(i));
   WiFi.scanDelete();
+
+  if (!haveConfig()) {
+    Serial.println("No WLAN config -> Setup-Portal (open http://192.168.4.1 on your phone)");
+    runSetupPortal();
+    starteKito("startup");                 // clean framebuffer after the setup screen
+  }
+
+  WiFi.mode(WIFI_STA);
   wlanVersuch();
   configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
 }
@@ -1397,6 +1579,14 @@ void loop() {
   }
   if (seite == LESESPIEL && jetzt - seiteSeit > WOERTER_TIMEOUT_MS) {
     seiteWechseln(AUGEN);
+  }
+
+  if (requestSetup) {
+    requestSetup = false;
+    runSetupPortal();
+    wlanVersuch();
+    starteKito(kitoName);
+    seiteDirty = true;
   }
 
   if (WiFi.status() != WL_CONNECTED && jetzt - letzterWlanVersuch > 20000) wlanVersuch();

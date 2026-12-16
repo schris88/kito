@@ -17,7 +17,7 @@ struct Wort {
 };
 
 const Wort WOERTER[] = {
-  // 2 Silben (44 Woerter)
+  // 2 Silben (58 Woerter)
   { {"Ma", "ma", nullptr},    2 },
   { {"O", "ma", nullptr},     2 },
   { {"La", "ma", nullptr},    2 },
@@ -38,7 +38,7 @@ const Wort WOERTER[] = {
   { {"Wol", "le", nullptr},   2 },
   { {"Wel", "le", nullptr},   2 },
   { {"Ras", "sel", nullptr},  2 },
-  { {"A", "larm", nullptr},   2 },
+  { {"A", "lar", nullptr},    2 },
   { {"Ma", "ler", nullptr},   2 },
   { {"Le", "ser", nullptr},   2 },
   { {"La", "ser", nullptr},   2 },
@@ -62,6 +62,22 @@ const Wort WOERTER[] = {
   { {"Li", "sa", nullptr},    2 },
   { {"Mi", "mi", nullptr},    2 },
   { {"E", "mil", nullptr},    2 },
+
+  // Silben-Practik (simple CV+CV, max 3 chars per Silbe)
+  { {"La", "le", nullptr},    2 },
+  { {"Mu", "ma", nullptr},    2 },
+  { {"Wa", "ma", nullptr},    2 },
+  { {"Lu", "ma", nullptr},    2 },
+  { {"Mo", "la", nullptr},    2 },
+  { {"Su", "ma", nullptr},    2 },
+  { {"Wu", "ma", nullptr},    2 },
+  { {"Ru", "ma", nullptr},    2 },
+  { {"Mi", "la", nullptr},    2 },
+  { {"Li", "su", nullptr},    2 },
+  { {"So", "mu", nullptr},    2 },
+  { {"Wo", "mu", nullptr},    2 },
+  { {"Ro", "mu", nullptr},    2 },
+  { {"Ma", "su", nullptr},    2 },
 
   // 3 Silben (16 Woerter)
   { {"Sa", "la", "mi"},       3 },
