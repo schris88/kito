@@ -1,6 +1,6 @@
 # esp32-c6-cat (Kito)
 
-Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** (`ESP32-C6FH8`, 8 MB flash, 172×320 ST7789 display, rotated 180° for the cat enclosure) desk companion.
+Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** (`ESP32-C6FH8`, 8 MB flash, 172×320 ST7789 display, rotated 180° for the cat enclosure) — a cat toy that helps kids learn to read (German syllable reading game).
 
 ## Product
 
