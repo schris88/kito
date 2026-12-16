@@ -2,9 +2,9 @@
 
 Kompaktes, einfarbig druckbares FDM-Katzengehäuse (gekürzte Bauform ohne Schrauben, Rückdeckel zum Aufkleben) mit seitlicher **90°-USB-C-Aussparung nach hinten**, bei dem das 1,47"-Display die Augen bildet und ein Druck auf das linke Katzenohr mechanisch den onboard `BOOT`-Taster (`GPIO9`) betätigt.
 
-- **Ziel-Board:** Waveshare `ESP32-C6-LCD-1.47` (ASIN `B0DHTMYTCY`, Non-Touch 1,47" 172×320 ST7789, ohne verlötete Stiftleisten)
+- **Ziel-Board:** Waveshare `ESP32-C6-LCD-1.47` ([Amazon.de `B0DHTMYTCY`](https://www.amazon.de/dp/B0DHTMYTCY), Non-Touch 1,47" 172×320 ST7789, ohne verlötete Stiftleisten)
 - **Abmessungen:** ca. `58,1 × 36,3 × 59,6 mm` (8,5 mm kürzer als v2)
-- **90°-USB-C-Adapter:** Passend für den Hama 90° Male-to-Female USB-C-Adapter mit Kabelabgang **nach hinten** (`14,8 mm` Aussparungshöhe für `12,7 mm` Adapterhöhe; vorderer Spielraum bis `Y = -12,00 mm`, d. h. `5,67 mm` vor der Steckerfront für `4,3 mm` Adapterüberstand; Boden der Wangentasche bei `X = -20,80 mm` und inneres Langloch `14,0 × 8,8 mm`)
+- **90°-USB-C-Adapter:** Passend für den Hama 90° Male-to-Female USB-C-Adapter (`21,2 × 12,7 × 6,7 mm`, Steckerlänge `6,8 mm`, `4,3 mm` vorderer Überstand) mit Kabelabgang **nach hinten** (`14,8 mm` Aussparungshöhe; vorderer Spielraum bis `Y = -12,00 mm`; Boden der Wangentasche bei `X = -20,80 mm` und inneres Langloch `14,0 × 8,8 mm`)
 - **CAD-Quelle:** [`build_cat_enclosure.py`](build_cat_enclosure.py) (Build123d / OpenCASCADE, alle Maße relativ zu den offiziellen STEP-/PDF-Daten unter `reference/`)
 
 ---
@@ -47,12 +47,12 @@ Modularer, einfarbig und komplett **ohne Stützstruktur** druckbarer Aufsteck-Ru
 - **STEP-Dateien (`out/`):** `cat_backpack_body.step`, `cat_backpack_divider.step`, `cat_backpack_lid.step`, `cat_backpack_top_clip.step`, [`out/cat_with_backpack_assembly.step`](out/cat_with_backpack_assembly.step)
 
 ### Vorgesehene Elektronik & Verdrahtung
-1. **Eltichorix Mini-Boost (`B0H38WW9CZ`) vorab auf `5,0 V` umstellen:** Beide Lötbrücken (**A & B**) öffnen/anpassen und mit dem Multimeter prüfen, dass exakt **`5,0 V`** (nicht `12 V` ab Werk!) anliegen.
+1. **Eltichorix Mini-Boost ([Amazon.de `B0H38WW9CZ`](https://www.amazon.de/dp/B0H38WW9CZ)) vorab auf `5,0 V` umstellen:** Beide Lötbrücken (**A & B**) öffnen/anpassen und mit dem Multimeter prüfen, dass exakt **`5,0 V`** (nicht `12 V` ab Werk!) anliegen.
 2. **Verdrahtung vor dem Einlegen:**
-   - `803040 LiPo` (`B0GJSH4J3S`): JST-Adern **einzeln** abknipsen (`+` rot an `TC4056 B+`, `-` schwarz an `TC4056 B-`).
-   - `TC4056 OUT+` → mittlerer Pin vom `SS12D00G3` (`B08SJ2HVQB`), ein äußerer Pin → `Boost VIN+`.
+   - `803040 LiPo` ([Amazon.de `B0GJSH4J3S`](https://www.amazon.de/dp/B0GJSH4J3S), `40 × 30 × 8 mm`): JST-Adern **einzeln** abknipsen (`+` rot an `TC4056 B+`, `-` schwarz an `TC4056 B-`).
+   - Aideepen Type-C `TC4056` ([Amazon.de `B0BZSB3SBN`](https://www.amazon.de/dp/B0BZSB3SBN), `~27 × 17,3 mm`): `OUT+` → mittlerer Pin vom `SS12D00G3` ([Amazon.de `B08SJ2HVQB`](https://www.amazon.de/dp/B08SJ2HVQB), `8,5 × 4,0 × 4,0 mm` + `3,0 mm` Schieber), ein äußerer Pin → `Boost VIN+`.
    - `TC4056 OUT-` → `Boost VIN-`.
-   - `Boost VOUT+` / `VOUT-` → `PENGLIN USB-C Male Breakout` (`B0D7V6XTYB`) Pads `V` (`5 V`) und `G` (`GND`). *(Schalter EIN, am USB-C-Stecker nochmals `5,0 V` messen!)*
+   - `Boost VOUT+` / `VOUT-` → PENGLIN USB-C Male Breakout ([Amazon.de `B0D7V6XTYB`](https://www.amazon.de/dp/B0D7V6XTYB)) Pads `V` (`5 V`) und `G` (`GND`). *(Schalter EIN, am USB-C-Stecker nochmals `5,0 V` messen!)*
 3. **Selbstzentrierende Montage:**
    - Top-Clip (`cat_backpack_top_clip`) oben in die Tasche einkleben/einstecken; `TC4056`, `Boost` und `SS12D00G3` vorn in ihre Führungsstege setzen.
    - Schutzplatte (`cat_backpack_divider`) einlegen, dann den `803040`-LiPo dahinter setzen (Kabel durch die linke Kerbe führen).

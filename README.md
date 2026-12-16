@@ -23,7 +23,18 @@ Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** 
 
 ## Hardware & Libraries
 
-- **Board:** Waveshare ESP32-C6-LCD-1.47 (`ESP32-C6FH8`, 8 MB flash)
+### Hardware (Bill of Materials)
+
+| Part | Model / Spec | Key Dimensions & Notes | Link |
+| :--- | :--- | :--- | :--- |
+| **Microcontroller & Display** | Waveshare `ESP32-C6-LCD-1.47` (`ESP32-C6FH8`, 8 MB flash) | 1.47" 172×320 ST7789, non-touch, no soldered headers | [Amazon.de (`B0DHTMYTCY`)](https://www.amazon.de/dp/B0DHTMYTCY) |
+| **90° USB-C Adapter (Cat Cheek)** | Hama 90° USB-C Male-to-Female Adapter | `21.2 × 12.7 × 6.7 mm`, `6.8 mm` male plug, `4.3 mm` forward housing nose, backward exit | — |
+| **LiPo Battery (Backpack)** | 3.7 V 1000 mAh `803040` LiPo pouch w/ built-in PCM protection | `40 × 30 × 8 mm` (trim Micro-JST leads one-by-one, solder to `TC4056 B+`/`B-`) | [Amazon.de (`B0GJSH4J3S`)](https://www.amazon.de/dp/B0GJSH4J3S) |
+| **USB-C LiPo Charger (Backpack)** | Aideepen Type-C `TC4056` 5 V 1 A charger w/ dual protection | `~27 × 17.3 mm` (USB-C charging input through right backpack wall) | [Amazon.de (`B0BZSB3SBN`)](https://www.amazon.de/dp/B0BZSB3SBN) |
+| **5 V Boost Converter (Backpack)** | Eltichorix DC-DC Mini Step-Up Boost | `22 × 11 mm` (**set solder bridges A & B to `5.0 V` and verify with multimeter — defaults to `12 V`!**) | [Amazon.de (`B0H38WW9CZ`)](https://www.amazon.de/dp/B0H38WW9CZ) |
+| **Power Switch (Backpack)** | SUCHUANGUANG `SS12D00G3` Mini Vertical Slide Switch | `8.5 × 4.0 × 4.0 mm` body + `3.0 mm` knob (`TC4056 OUT+` → middle pin, outer pin → `Boost VIN+`) | [Amazon.de (`B08SJ2HVQB`)](https://www.amazon.de/dp/B08SJ2HVQB) |
+| **USB-C Output Plug (Backpack → Cat)** | PENGLIN USB 3.1 Type-C Male Breakout Board | `V`/`G` solder pads, 3 A (`5 V` output plugging directly into the Hama 90° adapter) | [Amazon.de (`B0D7V6XTYB`)](https://www.amazon.de/dp/B0D7V6XTYB) |
+
 - **Arduino Core:** `esp32:esp32`
 - **Libraries:**
   - `GFX Library for Arduino` (`Arduino_GFX_Library.h`)
