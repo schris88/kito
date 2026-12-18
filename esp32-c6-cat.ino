@@ -1219,7 +1219,7 @@ bool wetterTick(unsigned long jetzt) {
   }
 
   // ----- 4. Rechte Infospalte (Temperatur, Zustand, Min/Max) -----
-  gfx->fillRect(172, 14, 146, 146, SCHWARZ);
+  // Kein fillRect: Text liegt transparent ueber der Animation (Frame wird jedes Mal neu gezeichnet).
 
   char tbuf[12];
   snprintf(tbuf, sizeof(tbuf), "%d", (int)roundf(temp));
