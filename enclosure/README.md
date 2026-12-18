@@ -1,4 +1,18 @@
-# Luna-C6 v3 — Kompaktes Katzengehäuse für Waveshare ESP32-C6-LCD-1.47
+# Luna-C6 — Katzengehäuse für Waveshare ESP32-C6-LCD-1.47
+
+Alles Gehäuse liegt in diesem Ordner unter dem Kito-Repo. Firmware gehört nach oben nach `kito/`, nicht hierher.
+
+## Varianten
+
+| | mit 90°-USB-C-Adapter | ohne Adapter (USB-C direkt) |
+| --- | --- | --- |
+| **nur Katze** | [`out/`](out/) — `build_cat_enclosure.py` | [`out_no_adapter/`](out_no_adapter/) — `build_cat_enclosure_no_adapter.py` |
+| **+ Rucksack** | Rucksackteile in [`out/`](out/) — `build_cat_backpack.py` (steckt in den Hama-90°) | — |
+| **+ Kissen-Sockel** | optional in [`out/`](out/) — `build_cat_pillow.py` (Strom per kurzem USB-C-Pigtail) | gleich, Pigtail direkt in die Katze |
+
+3D-Vorschau: [`stl_viewer.html`](stl_viewer.html) im Browser öffnen.
+
+---
 
 Kompaktes, einfarbig druckbares FDM-Katzengehäuse (gekürzte Bauform ohne Schrauben, Rückdeckel zum Aufkleben) mit seitlicher **90°-USB-C-Aussparung nach hinten**, bei dem das 1,47"-Display die Augen bildet und ein Druck auf das linke Katzenohr mechanisch den onboard `BOOT`-Taster (`GPIO9`) betätigt.
 
@@ -57,3 +71,27 @@ Modularer, einfarbig und komplett **ohne Stützstruktur** druckbarer Aufsteck-Ru
    - Top-Clip (`cat_backpack_top_clip`) oben in die Tasche einkleben/einstecken; `TC4056`, `Boost` und `SS12D00G3` vorn in ihre Führungsstege setzen.
    - Schutzplatte (`cat_backpack_divider`) einlegen, dann den `803040`-LiPo dahinter setzen (Kabel durch die linke Kerbe führen).
    - **Trick für perfekten Stecker-Sitz:** Rucksack auf die Katze über den Hama-90°-Adapter aufschieben, den angelöteten **PENGLIN USB-C-Stecker direkt hinten in den Hama-Adapter einstecken**, im linken Pod kurz mit einem Tropfen Heißkleber/Sekundenkleber fixieren und danach den Rückdeckel (`cat_backpack_lid`) aufsetzen.
+
+---
+
+## Ohne 90°-Adapter (`build_cat_enclosure_no_adapter.py`)
+
+Dieselbe Katze, aber die linke Wange hat nur einen schmalen USB-C-Schlitz für ein gerades Kabel (kein Hama-Kanal). Druckteile und STEP liegen in [`out_no_adapter/`](out_no_adapter/).
+
+---
+
+## Katzen-Kissen / Sockel (`build_cat_pillow.py`)
+
+Alternative zum Rucksack: die schlanke Katze bleibt unverändert und sitzt auf einem kompakten **Kissen** (`~60 × 44 × 18 mm`). Dieselbe Elektronik (803040 + TC4056 + Eltichorix Boost + SS12D00G3) steckt **im Kissen**; Strom geht über einen kurzen **PENGLIN USB-C-Male-Pigtail** in den USB-C-Anschluss der Katze (direkt oder Hama-90°).
+
+### Druckteile (`out/`)
+- [`out/cat_pillow_body.stl`](out/cat_pillow_body.stl) — Ellipsen-Kissen mit Nest, Innenraum, rechter Lade-USB-C- / LED- / Schalter-Ausschnitt, linker Kabeldurchlass. **Druck:** flach auf `Z = 0`, ohne Stützstruktur.
+- [`out/cat_pillow_lid.stl`](out/cat_pillow_lid.stl) — Boden-Deckel mit Passstufe und Greifkerbe. **Druck:** flach, ohne Stützstruktur.
+- [`out/cat_pillow_divider.stl`](out/cat_pillow_divider.stl) — `1,2 mm` Schutzplatte zwischen LiPo und Elektronik. **Druck:** flach liegend, ohne Stützstruktur.
+- **STEP:** `cat_pillow_body.step`, `cat_pillow_lid.step`, `cat_pillow_divider.step`, [`out/cat_on_pillow_assembly.step`](out/cat_on_pillow_assembly.step)
+
+### Zusammenbau
+1. Boost auf **5,0 V** jumpern und messen (wie beim Rucksack).
+2. Verdrahtung identisch zum Rucksack; PENGLIN-Stecker an kurzem Pigtail (~5–8 cm) aus dem linken Grommet / Nest-Schornstein herausführen.
+3. TC4056 / Boost / Schalter rechts einsetzen (USB-C und Schieber zeigen nach außen), Divider einlegen, LiPo nach vorn, Bodendeckel schließen.
+4. Katze ins Nest setzen, PENGLIN in den USB-C der Katze stecken. Laden: USB-C-Kabel in die rechte Kissen-Buchse (auch bei Schalter AUS).

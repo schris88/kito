@@ -55,7 +55,7 @@ const char* ORT_NAME = "Tamm";
 const float ORT_LAT  = 48.919820;
 const float ORT_LON  = 9.114780;
 
-enum Fach { LEER, SPORT, DEUTSCH, MUSIK, MATHE, KUNST, SACHKUNDE, RELIGION };
+enum Fach { LEER, SPORT, DEUTSCH, MUSIK, MATHE, KUNST, SACHKUNDE, RELIGION, ESSEN };
 enum Seite { AUGEN, PLAN, WETTER, LESESPIEL };
 enum WetterTyp {
   WX_SONNIG, WX_HEITER, WX_BEWOELKT, WX_NEBEL,
@@ -69,15 +69,15 @@ WetterTyp bestimmeWetterTyp(int c, float temp, bool isDay);
 const char* wetterTypName(WetterTyp typ);
 void effektiveWetterDaten(WetterTyp &typ, float &temp, float &tmin, float &tmax);
 
-// Zeile 0 = Sonntag ... 6 = Samstag, max. 6 Stunden
-const Fach STUNDENPLAN[7][6] = {
-  { },                                                   // Sonntag
-  { DEUTSCH, DEUTSCH, SPORT, MATHE },                    // Montag
-  { SPORT, DEUTSCH, MATHE, MATHE, DEUTSCH, KUNST },      // Dienstag
-  { MUSIK, DEUTSCH, SPORT, MATHE },                      // Mittwoch
-  { SACHKUNDE, DEUTSCH, RELIGION, RELIGION },            // Donnerstag
-  { MATHE, MATHE, DEUTSCH, SACHKUNDE, SACHKUNDE },       // Freitag
-  { },                                                   // Samstag
+// Zeile 0 = Sonntag ... 6 = Samstag. Essen = Schulmittagessen (Mo/Di/Do, wie livingroom-dashboard).
+const Fach STUNDENPLAN[7][7] = {
+  { },                                                          // Sonntag
+  { DEUTSCH, DEUTSCH, SPORT, MATHE, ESSEN },                    // Montag
+  { SPORT, DEUTSCH, MATHE, MATHE, DEUTSCH, KUNST, ESSEN },      // Dienstag
+  { MUSIK, DEUTSCH, SPORT, MATHE },                             // Mittwoch
+  { SACHKUNDE, DEUTSCH, RELIGION, RELIGION, ESSEN },            // Donnerstag
+  { MATHE, MATHE, DEUTSCH, SACHKUNDE, SACHKUNDE },              // Freitag
+  { },                                                          // Samstag
 };
 const int NACHT_AB = 20, NACHT_BIS = 7;   // schlafende Augen + dunkles Display
 // ===================================================
@@ -229,16 +229,19 @@ void zeichneAugen(float t) {
 }
 
 // ---------- Fach-Icons (hoher Kontrast fuer 1-Reihen-Karten) ----------
-void iconBall(int cx, int cy) {
-  gfx->fillCircle(cx, cy, 24, rgb(42, 130, 62));   // gruener Platz-Kreis
-  gfx->fillCircle(cx, cy, 20, WEISS);
-  gfx->fillCircle(cx, cy, 7, SCHWARZ);
-  for (int k = 0; k < 5; k++) {
-    float a = -PI / 2 + k * 2 * PI / 5;
-    int x = cx + cosf(a) * 16, y = cy + sinf(a) * 16;
-    dickeLinie(cx, cy, x, y, SCHWARZ, 1);
-    gfx->fillCircle(x, y, 4, SCHWARZ);
-  }
+void iconPokal(int cx, int cy) {
+  // Trophy wie Lucide im Livingroom-Dashboard (Sport)
+  uint16_t gold = rgb(255, 210, 70);
+  uint16_t dark = rgb(180, 130, 20);
+  gfx->fillRoundRect(cx - 14, cy - 18, 28, 22, 6, gold);          // Cup
+  gfx->fillRect(cx - 14, cy + 2, 28, 4, gold);
+  gfx->fillCircle(cx - 18, cy - 8, 7, gold);                       // Handles
+  gfx->fillCircle(cx + 18, cy - 8, 7, gold);
+  gfx->fillCircle(cx - 18, cy - 8, 3, dark);
+  gfx->fillCircle(cx + 18, cy - 8, 3, dark);
+  gfx->fillRect(cx - 4, cy + 4, 8, 12, gold);                      // Stem
+  gfx->fillRoundRect(cx - 12, cy + 14, 24, 6, 2, gold);            // Base
+  gfx->fillRect(cx - 10, cy - 10, 20, 3, WEISS);                   // Shine
 }
 
 void iconBuch(int cx, int cy) {
@@ -319,6 +322,23 @@ void iconKreuz(int cx, int cy) {
   gfx->fillRoundRect(cx - 14, cy - 9, 28, 4, 2, gold);
 }
 
+void iconEssen(int cx, int cy) {
+  // Lucide "Utensils" wie im Livingroom-Dashboard: Gabel links, Messer rechts
+  uint16_t c = rgb(255, 202, 40);
+  // Gabel links: 3 Zinken, Quersteg, langer Stiel
+  int fx = cx - 11;
+  gfx->fillRoundRect(fx - 9, cy - 22, 5, 16, 1, c);
+  gfx->fillRoundRect(fx - 2, cy - 22, 5, 16, 1, c);
+  gfx->fillRoundRect(fx + 5, cy - 22, 5, 16, 1, c);
+  gfx->fillRoundRect(fx - 9, cy - 8, 19, 5, 2, c);
+  gfx->fillRoundRect(fx - 2, cy - 4, 5, 28, 2, c);
+  // Messer rechts: abgerundete Klinge + Griff nach unten
+  int kx = cx + 12;
+  gfx->fillRoundRect(kx - 2, cy - 22, 9, 26, 4, c);
+  gfx->fillTriangle(kx - 2, cy - 22, kx + 7, cy - 22, kx + 7, cy - 8, c);
+  gfx->fillRoundRect(kx + 1, cy + 2, 5, 20, 2, c);
+}
+
 void fachFarben(Fach f, uint16_t &bg, uint16_t &border) {
   switch (f) {
     case SPORT:     bg = rgb(14, 38, 22); border = rgb(80, 215, 120); break;
@@ -328,6 +348,7 @@ void fachFarben(Fach f, uint16_t &bg, uint16_t &border) {
     case KUNST:     bg = rgb(46, 24, 18); border = rgb(255, 125, 80); break;
     case SACHKUNDE: bg = rgb(14, 40, 34); border = rgb(55, 210, 175); break;
     case RELIGION:  bg = rgb(36, 18, 48); border = rgb(190, 110, 245); break;
+    case ESSEN:     bg = rgb(48, 36, 8);  border = rgb(255, 202, 40); break;
     default:        bg = rgb(24, 24, 28); border = GRAU; break;
   }
 }
@@ -347,20 +368,20 @@ void zeichneFachKarte(Fach f, uint8_t anzahl, int x, int y, int w, int h) {
     textBei(badge, bx + bw / 2, by + 4, 1, SCHWARZ);
   }
 
+  // Nur Icons — Labels weggelassen, damit das Kind die Faecher am Bild erkennt
   int cx = x + w / 2;
-  int cy = y + 54;
-  const char* name = "";
+  int cy = y + h / 2;
   switch (f) {
-    case SPORT:     iconBall(cx, cy);  name = "Sport";     break;
-    case DEUTSCH:   iconBuch(cx, cy);  name = "Deutsch";   break;
-    case MUSIK:     iconNote(cx, cy);  name = "Musik";     break;
-    case MATHE:     iconMathe(cx, cy); name = "Mathe";     break;
-    case KUNST:     iconKunst(cx, cy); name = "Kunst";     break;
-    case SACHKUNDE: iconBlatt(cx, cy); name = "Sachkunde"; break;
-    case RELIGION:  iconKreuz(cx, cy); name = "Religion";  break;
+    case SPORT:     iconPokal(cx, cy); break;
+    case DEUTSCH:   iconBuch(cx, cy);  break;
+    case MUSIK:     iconNote(cx, cy);  break;
+    case MATHE:     iconMathe(cx, cy); break;
+    case KUNST:     iconKunst(cx, cy); break;
+    case SACHKUNDE: iconBlatt(cx, cy); break;
+    case RELIGION:  iconKreuz(cx, cy); break;
+    case ESSEN:     iconEssen(cx, cy); break;
     default: return;
   }
-  textBei(name, cx, y + 106, 1, WEISS);
 }
 
 // ---------- Wetter-Icons ----------
@@ -738,10 +759,10 @@ void zeichneStundenplan() {
   gfx->print(titel);
   gfx->setFont(NULL);
 
-  Fach uniq[6];
-  uint8_t cnt[6];
+  Fach uniq[7];
+  uint8_t cnt[7];
   int u = 0;
-  for (int i = 0; i < 6 && STUNDENPLAN[tag][i] != LEER; i++) {
+  for (int i = 0; i < 7 && STUNDENPLAN[tag][i] != LEER; i++) {
     Fach f = STUNDENPLAN[tag][i];
     int found = -1;
     for (int k = 0; k < u; k++) {

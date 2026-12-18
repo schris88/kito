@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Luna-C6 — 3D-Vorschau</title>
+  <style>
+    :root {
+      --bg: #12141a;
+      --panel: #1a1d26;
+      --border: #2a2f3a;
+      --text: #e8eaef;
+      --muted: #8b93a7;
+      --accent: #6ea8fe;
+      --accent-soft: rgba(110, 168, 254, 0.15);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+    }
+    #app {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      height: 100%;
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .group-title {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    button.part {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    button.part:hover { border-color: #3d4558; background: #222632; }
+    button.part.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    button.part small {
+      display: block;
+      color: var(--muted);
+      margin-top: 2px;
+      font-size: 11px;
+    }
+    button.part.active small { color: #9bbcf5; }
+    #viewport {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #status {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      color: var(--muted);
+      font-size: 12px;
+      pointer-events: none;
+    }
+    #toolbar {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+    }
+    #toolbar button {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    #toolbar button:hover { border-color: var(--accent); color: var(--accent); }
+    @media (max-width: 720px) {
+      #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      aside { border-right: none; border-bottom: 1px solid var(--border); max-height: 40vh; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside>
+      <div>
+        <h1>Luna-C6 3D-Vorschau</h1>
+        <p class="hint">Ziehen = drehen · Scroll = zoomen · Rechtsklick = verschieben</p>
+      </div>
+
+      <div class="group-title">Zusammenbau</div>
+      <button class="part active" data-file="out/cat_on_pillow_preview.stl" data-label="Katze auf Kissen">
+        cat_on_pillow
+        <small>Körper + Ohr + Deckel + Kissen</small>
+      </button>
+
+      <div class="group-title">Kissen-Sockel</div>
+      <button class="part" data-file="out/cat_pillow_body.stl" data-label="Kissen">
+        cat_pillow_body
+        <small>Nest + LiPo ~60×44×18 mm</small>
+      </button>
+      <button class="part" data-file="out/cat_pillow_lid.stl" data-label="Kissen-Deckel">
+        cat_pillow_lid
+        <small>Boden-Deckel</small>
+      </button>
+      <button class="part" data-file="out/cat_pillow_divider.stl" data-label="Kissen-Trenner">
+        cat_pillow_divider
+        <small>LiPo-Schutzplatte</small>
+      </button>
+
+      <div class="group-title">ohne 90°-Adapter</div>
+      <button class="part" data-file="out_no_adapter/cat_body_front.stl" data-label="Körper (ohne Adapter)">
+        cat_body_front
+        <small>USB-C direkt, kein 90°-Kanal</small>
+      </button>
+      <button class="part" data-file="out_no_adapter/cat_ear_button.stl" data-label="Ohr-Taste (ohne Adapter)">
+        cat_ear_button
+        <small>BOOT-Ohr</small>
+      </button>
+      <button class="part" data-file="out_no_adapter/cat_back_cover.stl" data-label="Rückdeckel (ohne Adapter)">
+        cat_back_cover
+        <small>Klebedeckel</small>
+      </button>
+      <button class="part" data-file="out_no_adapter/fit_test_coupon.stl" data-label="Fit-Test (ohne Adapter)">
+        fit_test_coupon
+        <small>Passform-Ausschnitt</small>
+      </button>
+
+      <div class="group-title">mit 90°-Adapter</div>
+      <button class="part" data-file="out/cat_body_front.stl" data-label="Körper (mit Adapter)">
+        cat_body_front
+        <small>Hauptgehäuse + Hama-Kanal</small>
+      </button>
+      <button class="part" data-file="out/cat_ear_button.stl" data-label="Ohr-Taste">
+        cat_ear_button
+        <small>BOOT-Ohr</small>
+      </button>
+      <button class="part" data-file="out/cat_back_cover.stl" data-label="Rückdeckel">
+        cat_back_cover
+        <small>Klebedeckel</small>
+      </button>
+      <button class="part" data-file="out/fit_test_coupon.stl" data-label="Fit-Test">
+        fit_test_coupon
+        <small>Passform-Ausschnitt</small>
+      </button>
+
+      <div class="group-title">Rucksack</div>
+      <button class="part" data-file="out/cat_backpack_body.stl" data-label="Rucksack-Körper">
+        cat_backpack_body
+        <small>Hauptteil + Clips</small>
+      </button>
+      <button class="part" data-file="out/cat_backpack_lid.stl" data-label="Rucksack-Deckel">
+        cat_backpack_lid
+        <small>Rückseite</small>
+      </button>
+      <button class="part" data-file="out/cat_backpack_divider.stl" data-label="Trenner">
+        cat_backpack_divider
+        <small>LiPo-Schutzplatte</small>
+      </button>
+      <button class="part" data-file="out/cat_backpack_top_clip.stl" data-label="Kronen-Clip">
+        cat_backpack_top_clip
+        <small>Griff + Ohr-Clip</small>
+      </button>
+    </aside>
+    <div id="viewport">
+      <div id="toolbar">
+        <button id="resetCam" type="button">Ansicht zurück</button>
+        <button id="toggleWire" type="button">Wireframe</button>
+      </div>
+      <div id="status">Lade Modell…</div>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { STLLoader } from "three/addons/loaders/STLLoader.js";
+
+    const viewport = document.getElementById("viewport");
+    const statusEl = document.getElementById("status");
+    const buttons = [...document.querySelectorAll("button.part")];
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x12141a);
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+    camera.position.set(80, 60, 110);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    viewport.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const key = new THREE.DirectionalLight(0xffffff, 1.05);
+    key.position.set(60, 120, 80);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xa8c4ff, 0.45);
+    fill.position.set(-80, 40, -40);
+    scene.add(fill);
+
+    const grid = new THREE.GridHelper(200, 20, 0x3a4150, 0x232833);
+    grid.position.y = 0;
+    scene.add(grid);
+
+    const loader = new STLLoader();
+    let mesh = null;
+    let wireframe = false;
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xc9d2e3,
+      metalness: 0.05,
+      roughness: 0.55,
+      flatShading: true,
+    });
+
+    function resize() {
+      const w = viewport.clientWidth;
+      const h = viewport.clientHeight;
+      camera.aspect = w / Math.max(h, 1);
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function fitCamera(object) {
+      const box = new THREE.Box3().setFromObject(object);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+      const dist = maxDim * 1.7;
+      controls.target.copy(center);
+      camera.position.set(center.x + dist * 0.7, center.y + dist * 0.45, center.z + dist * 0.85);
+      camera.near = Math.max(dist / 200, 0.01);
+      camera.far = dist * 40;
+      camera.updateProjectionMatrix();
+      controls.update();
+      grid.position.set(center.x, box.min.y, center.z);
+    }
+
+    function loadPart(file, label) {
+      statusEl.textContent = `Lade ${label}…`;
+      if (mesh) {
+        scene.remove(mesh);
+        mesh.geometry.dispose();
+        mesh = null;
+      }
+      loader.load(
+        file,
+        (geometry) => {
+          geometry.computeVertexNormals();
+          mesh = new THREE.Mesh(geometry, material);
+          material.wireframe = wireframe;
+          scene.add(mesh);
+          fitCamera(mesh);
+          const box = new THREE.Box3().setFromObject(mesh);
+          const size = box.getSize(new THREE.Vector3());
+          statusEl.textContent = `${label} · ${size.x.toFixed(1)} × ${size.y.toFixed(1)} × ${size.z.toFixed(1)} mm`;
+        },
+        undefined,
+        (err) => {
+          console.error(err);
+          statusEl.textContent = `Fehler beim Laden von ${file}. Bitte lokalen Server nutzen.`;
+        }
+      );
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        buttons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        loadPart(btn.dataset.file, btn.dataset.label);
+      });
+    });
+
+    document.getElementById("resetCam").addEventListener("click", () => {
+      if (mesh) fitCamera(mesh);
+    });
+    document.getElementById("toggleWire").addEventListener("click", () => {
+      wireframe = !wireframe;
+      material.wireframe = wireframe;
+    });
+
+    const first = buttons[0];
+    loadPart(first.dataset.file, first.dataset.label);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

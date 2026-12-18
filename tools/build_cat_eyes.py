@@ -4,10 +4,11 @@ import math
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 320, 172
-KF_DIR = r"C:\dev\esp32-c6-cat\assets\keyframes"
-GIF_DIR = r"C:\dev\esp32-c6-cat\assets\gif"
-HEADER_PATH = r"C:\dev\esp32-c6-cat\cat_eyes.h"
+KF_DIR = os.path.join(ROOT, "assets", "keyframes")
+GIF_DIR = os.path.join(ROOT, "assets", "gif")
+HEADER_PATH = os.path.join(ROOT, "cat_eyes.h")
 PREVIEW_PATH = (
     r"C:\Users\chris\.gemini\antigravity\brain\0e51596a-80b8-40fd-8c74-3b3a9de1cca1"
     r"\scratch\anime_cat_eyes_strip.png"

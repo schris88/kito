@@ -21,14 +21,12 @@ Liegt `arduino-cli` nicht im Pfad, den vollen Pfad verwenden, zum Beispiel `& 'C
 
 ## 3. Firmware flashen
 
-Der Sketch heißt `esp32-c6-cat.ino`. Arduino erwartet denselben Namen für den Ordner. Das Repo deshalb direkt so klonen:
+Sketch und Ordner heißen beide `kito`. So klonen:
 
 ```powershell
-git clone https://github.com/schris88/kito.git esp32-c6-cat
-cd esp32-c6-cat
+git clone https://github.com/schris88/kito.git
+cd kito
 ```
-
-Liegt der Klon schon als Ordner `kito`, den Ordner vor dem Kompilieren in `esp32-c6-cat` umbenennen.
 
 Board per USB-C anschließen und den Port ablesen:
 

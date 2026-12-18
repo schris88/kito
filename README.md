@@ -1,4 +1,4 @@
-# esp32-c6-cat (Kito)
+# Kito
 
 Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** (`ESP32-C6FH8`, 8 MB flash, 172×320 ST7789 display, rotated 180° for the cat enclosure) — a cat toy that helps kids learn to read (German syllable reading game).
 
@@ -13,12 +13,12 @@ Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** 
 - **Animated Anime Cat Eyes (`cat_eyes.h`, `tools/build_cat_eyes.py`):** 14 kawaii 320×172 cel-shaded anime cat-eye animations (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup`, plus 7 reading-reward cheer clips `cheer_stars`, `cheer_hearts`, `cheer_party`, `cheer_rainbow`, `cheer_wink`, `cheer_fireworks`, `cheer_magic`), with calm 2.5–5.5 s natural pauses between idle blinks and evening `sleepy` bias from 19:00–19:59.
 - **German Reading Word Game (`woerter.h`):**
   - **Activation:** Long press (`>= 700 ms`) on `BOOT` (`GPIO9` / cat ear button) enters or exits the word game.
-  - **Next Word:** Short press advances through an on-the-fly randomized deck of **74** German 2- and 3-syllable words (max. 6 letters) strictly using `{O, I, U, A, E, M, L, S, W, R}` (no diphthongs `ei`, `eu`, `au`, `ie`, `ai`).
+  - **Next Word:** Short press advances through an on-the-fly randomized deck of **123** German 2- and 3-syllable words (max. 6 letters) strictly using `{O, I, U, A, E, M, L, S, W, R}` (no diphthongs `ei`, `eu`, `au`, `ie`, `ai`).
   - **Syllable Arcs (*Silbenbögen*):** Distraction-free layout auto-picking the largest Century Gothic Bold *Druckschrift* font (`116`, `98`, `84`, or `70 px`) that fits the `320 × 172` screen, with alternating blue/red syllables and bold *Silbenbögen* underneath each syllable.
   - **Rainbow & Cheer Reward:** Every **5** words read triggers a rainbow RGB LED (`GPIO8`) celebration alongside a non-repeating shuffled anime cheer animation (`cheer_stars`, `cheer_hearts`, `cheer_party`, `cheer_rainbow`, `cheer_wink`, `cheer_fireworks`, `cheer_magic`), and exiting a reading session greets with `happy`.
   - **Auto-Idle:** Automatically returns to idle eyes after **3 minutes (180 seconds)** without a button press.
   - **10-minute bar:** A 4 px full-width bar at the top fills over **10 minutes** of the reading session (yellow while running, green when the time is up). Cheer animations may cover it; the bar returns with the next word.
-- **School Timetable (Klasse 1b):** Deduplicated 1-row high-contrast subject cards (`Sport`, `Deutsch`, `Musik`, `Mathe`, `Kunst`, `Sachkunde`, `Religion`) with `2x` double-lesson badges. After **14:00**, automatically displays the next day's schedule.
+- **School Timetable (Klasse 1b):** Icon-only subject cards (no text labels): trophy, book, notes, `1+2`, palette, leaf, cross, utensils — matching the livingroom dashboard. `2x` badges for double lessons. **Essen** on Monday, Tuesday, and Thursday. After **14:00**, shows the next day's schedule.
 - **Animated Hybrid Cat Weather (`weather_sprites.h`, `tools/build_weather_assets.py`):** Fetches current temperature, weather code, day/night flag (`is_day`), and daily min/max via Open-Meteo (`api.open-meteo.com`). Renders **9** live 25 FPS animated scenes combining eyes-only anime accessory sprites (sunglasses, colorful umbrella, winter beanie, ice scarf, startled lightning eyes) with procedural particles (`Sonnig`, `Heiter`, `Bewoelkt`, `Nebel`, `Regen`, `Schnee`, `Frost`, `Gewitter`, `Sternklar`) and matching RGB LED (`GPIO8`) ambient lighting (warm sun yellow, ice-blue snow/frost, rain blue, cloud white, mist cyan, night indigo, purple + white lightning flash).
   - **Serial Preview Commands (115200 baud):** Send `w 0`..`w 8` to preview any weather scene & LED color immediately, or `w live` to return to live Open-Meteo data.
 - **Night Mode (20:00–07:00):** Dims the LCD backlight and plays `sleep` while in idle eyes mode. A single short button press while sleeping wakes the cat up first (`startup` animation + bright display for 60 s before falling back asleep).
@@ -26,7 +26,7 @@ Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** 
 
 ## Matching 3D Enclosure
 
-- Enclosure project (printable cat body, battery backpack, and push-ear `BOOT` button actuator): [`enclosure/`](enclosure/)
+- All printable variants live in [`enclosure/`](enclosure/): with/without 90° USB-C adapter, optional LiPo backpack, optional pillow base. Preview: [`enclosure/stl_viewer.html`](enclosure/stl_viewer.html).
 
 ## Hardware & Libraries
 
@@ -56,18 +56,18 @@ Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** 
 
 ## Wi-Fi Configuration
 
-On a freshly flashed board (empty NVS) the firmware starts a setup portal: the board opens its own access point **Kito-Setup**. The display shows `1. verbinde dich mit Kito-Setup`, `2. scanne QR-Code`, and a QR code for `http://192.168.4.1`. Join the access point from your phone, scan that code (or open the address), enter your SSID + password, and tap Connect. Step by step (German): [ANLEITUNG.md](ANLEITUNG.md). The values are stored in NVS and reused on every later boot. To change or reset them, edit the `NETZE[]` factory fallback in [`esp32-c6-cat.ino`](esp32-c6-cat.ino) before flashing, or send `wifi forget` over serial to clear the stored config and re-enter the portal.
+On a freshly flashed board (empty NVS) the firmware starts a setup portal: the board opens its own access point **Kito-Setup**. The display shows `1. verbinde dich mit Kito-Setup`, `2. scanne QR-Code`, and a QR code for `http://192.168.4.1`. Join the access point from your phone, scan that code (or open the address), enter your SSID + password, and tap Connect. Step by step (German): [ANLEITUNG.md](ANLEITUNG.md). The values are stored in NVS and reused on every later boot. To change or reset them, edit the `NETZE[]` factory fallback in [`kito.ino`](kito.ino) before flashing, or send `wifi forget` over serial to clear the stored config and re-enter the portal.
 
 ## Build & Upload (`arduino-cli`)
 
 Compile:
 
 ```powershell
-& 'C:\Users\chris\arduino-cli\arduino-cli.exe' compile --fqbn esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB C:\dev\esp32-c6-cat
+& 'C:\Users\chris\arduino-cli\arduino-cli.exe' compile --fqbn esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB C:\dev\kito
 ```
 
 Upload (replace `COM12` with the active port if different):
 
 ```powershell
-& 'C:\Users\chris\arduino-cli\arduino-cli.exe' upload -p COM12 --fqbn esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB C:\dev\esp32-c6-cat
+& 'C:\Users\chris\arduino-cli\arduino-cli.exe' upload -p COM12 --fqbn esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB C:\dev\kito
 ```

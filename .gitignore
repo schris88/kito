@@ -4,3 +4,5 @@ __pycache__/
 Thumbs.db
 build/
 *.tmp
+.venv/
+enclosure/**/.venv/

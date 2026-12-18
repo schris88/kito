@@ -4,9 +4,10 @@ from collections import deque
 import os
 from PIL import Image, ImageDraw, ImageFont
 
-KF_DIR = r"C:\dev\esp32-c6-cat\assets\keyframes"
-SPRITE_HEADER = r"C:\dev\esp32-c6-cat\weather_sprites.h"
-FONT_HEADER = r"C:\dev\esp32-c6-cat\fonts\WeatherTempFont.h"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KF_DIR = os.path.join(ROOT, "assets", "keyframes")
+SPRITE_HEADER = os.path.join(ROOT, "weather_sprites.h")
+FONT_HEADER = os.path.join(ROOT, "fonts", "WeatherTempFont.h")
 FONT_TTF = r"C:\Windows\Fonts\GOTHICB.TTF"
 PREVIEW_PATH = (
     r"C:\Users\chris\.gemini\antigravity\brain\0e51596a-80b8-40fd-8c74-3b3a9de1cca1"

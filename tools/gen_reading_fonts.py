@@ -5,9 +5,10 @@ import os
 import re
 from PIL import Image, ImageDraw, ImageFont
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TTF_PATH = r"C:\Windows\Fonts\GOTHICB.TTF"
-OUT_DIR = r"C:\dev\esp32-c6-cat\fonts"
-WOERTER_PATH = r"C:\dev\esp32-c6-cat\woerter.h"
+OUT_DIR = os.path.join(ROOT, "fonts")
+WOERTER_PATH = os.path.join(ROOT, "woerter.h")
 PREVIEW_PATH = (
     r"C:\Users\chris\.gemini\antigravity\brain\0e51596a-80b8-40fd-8c74-3b3a9de1cca1"
     r"\scratch\reading_preview.png"

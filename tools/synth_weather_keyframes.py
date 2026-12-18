@@ -4,7 +4,8 @@ import math
 import os
 from PIL import Image, ImageDraw, ImageChops
 
-KF_DIR = r"C:\dev\esp32-c6-cat\assets\keyframes"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KF_DIR = os.path.join(ROOT, "assets", "keyframes")
 OUTLINE = (22, 28, 38)
 
 
