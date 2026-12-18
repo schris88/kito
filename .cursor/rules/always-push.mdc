@@ -1,0 +1,15 @@
+---
+description: Always commit finished work and push to origin without waiting to be asked
+alwaysApply: true
+---
+
+# Always push changes
+
+After finishing a set of changes the user asked for:
+
+1. Create a git commit when there is something to commit (follow the repo commit protocol).
+2. Push to `origin` on the current branch immediately (`git push -u origin HEAD` if needed).
+3. Do not wait for a separate “push” request.
+4. Mention the push briefly in the reply (e.g. that `main` is up to date).
+
+Do not force-push. Do not push unrelated local-only experiments the user asked to keep private.
