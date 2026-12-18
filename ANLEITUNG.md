@@ -48,18 +48,17 @@ Startet der Upload nicht, **BOOT** gedrückt halten, kurz **RESET** tippen, **BO
 
 ## 4. Handy verbinden und WLAN eintragen
 
-Nach dem ersten Flash ist noch kein WLAN gespeichert. Das Display zeigt dann:
+Nach dem ersten Flash ist noch kein WLAN gespeichert. Das Display zeigt dann links die Schritte und rechts den QR-Code:
 
-- `Kito WLAN-Setup`
-- `WiFi: Kito-Setup`
-- `http://192.168.4.1`
+1. verbinde dich mit **Kito-Setup**
+2. scanne den **QR-Code** (öffnet `http://192.168.4.1`)
 
 Kito öffnet dafür ein eigenes offenes WLAN. Am Handy:
 
 1. WLAN-Einstellungen öffnen.
 2. Das Netz **Kito-Setup** wählen. Es hat kein Passwort.
 3. Die Meldung „kein Internet“ stehen lassen und verbunden bleiben (Android: „Trotzdem verwenden“, iPhone: „Ohne Internet verwenden“). Sonst trennt das Handy das Netz wieder.
-4. Oft öffnet sich die Einrichtungsseite von allein. Sonst im Browser `http://192.168.4.1` aufrufen.
+4. Den QR-Code auf dem Display scannen. Oft öffnet sich die Einrichtungsseite auch von allein. Sonst im Browser `http://192.168.4.1` aufrufen.
 5. Name (SSID) und Passwort des Heimnetzes eintragen.
 6. **Connect** tippen.
 

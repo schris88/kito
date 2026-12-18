@@ -5,9 +5,10 @@
   Standard: Kito-Augen (blinzeln, umschauen), nachts schlafende Augen
   BOOT-Taste (kurz): Augen -> Stundenplan -> Wetter -> Augen (30 s Timeout)
   BOOT-Taste (lang >= 700 ms): Lesespiel starten / beenden (kurz: naechstes Wort, 180 s / 3 Min. Timeout)
+  Lesemodus: schmaler Balken oben, volle Breite, fuellt sich in 10 Minuten. Cheer-Animation darf ihn ueberdecken.
   Stundenplan Klasse 1b (ab 14 Uhr der von morgen), Wortschatz in woerter.h.
-  WLAN: fresh flash -> Setup-Portal (phone joins the board's own AP, opens http://192.168.4.1,
-        enters SSID+password; stored in NVS, reused on next boot).
+  WLAN: fresh flash -> Setup-Portal. Display: 1. WLAN Kito-Setup  2. QR auf http://192.168.4.1
+        (SSID+Passwort, gespeichert in NVS, beim naechsten Start wiederverwendet).
 */
 
 #include <WiFi.h>
@@ -24,6 +25,7 @@
 #include "cat_eyes.h"   // Kito Anime-Augen-Animationen (Nano Banana + build_cat_eyes.py)
 #include "weather_sprites.h"
 #include "woerter.h"
+#include "setup_qr.h"
 #include "fonts/FreeSansBold12pt7b.h"
 #include "fonts/WeatherTempFont.h"
 #include "fonts/ReadingFont116.h"
@@ -107,12 +109,16 @@ const char* TAGE[7] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag"
 
 Seite seite = AUGEN;
 unsigned long seiteSeit = 0;
+unsigned long leseStart = 0;
+int leseBalkenGezeichnet = -1;
 bool seiteDirty = true;
 
 const unsigned long DEBOUNCE_MS        = 40;
 const unsigned long LONG_PRESS_MS      = 700;
 const unsigned long PLAN_TIMEOUT_MS    = 30000;
 const unsigned long WOERTER_TIMEOUT_MS = 180000;
+const unsigned long LESE_ZIEL_MS       = 10UL * 60UL * 1000UL;
+const int           LESE_BALKEN_H      = 4;
 const unsigned long NACHT_WACH_MS      = 60000;
 
 bool nachtWach = false;
@@ -635,6 +641,21 @@ void zeichneSilbenbogen(int x1, int x2, int topY, int depth, uint16_t col, int r
   }
 }
 
+int leseBalkenPx(unsigned long jetzt) {
+  unsigned long dt = jetzt - leseStart;
+  if (dt >= LESE_ZIEL_MS) return 320;
+  return (int)((dt * 320UL) / LESE_ZIEL_MS);
+}
+
+void zeichneLeseBalken(unsigned long jetzt) {
+  int px = leseBalkenPx(jetzt);
+  gfx->fillRect(0, 0, 320, LESE_BALKEN_H, rgb(36, 36, 44));
+  if (px > 0) {
+    gfx->fillRect(0, 0, px, LESE_BALKEN_H, px >= 320 ? rgb(70, 210, 110) : rgb(255, 196, 40));
+  }
+  leseBalkenGezeichnet = px;
+}
+
 void zeichneWort() {
   gfx->fillScreen(SCHWARZ);
 
@@ -691,6 +712,7 @@ void zeichneWort() {
   }
 
   gfx->setFont(NULL);
+  zeichneLeseBalken(millis());
 }
 
 // ---------- Seiten ----------
@@ -1303,6 +1325,8 @@ void seiteWechseln(int s) {
   }
   if (seite == AUGEN) starteKito(warLesenMitWort ? "happy" : KITO_IDLE);
   if (seite == LESESPIEL) {
+    leseStart = seiteSeit;
+    leseBalkenGezeichnet = -1;
     woerterGelesen = 0;
     naechstesWort();
   } else {
@@ -1381,17 +1405,56 @@ void handleSave() {
   server.send(200, "text/html", "<!doctype html><html><body><h2>Connected</h2><p>Kito saved the network and joins it now.</p></body></html>");
 }
 
+void zeichneSetupQr(int x, int y, int scale, int quietPx) {
+  const int pix = SETUP_QR_N * scale + quietPx * 2;
+  gfx->fillRect(x, y, pix, pix, WEISS);
+  int ox = x + quietPx;
+  int oy = y + quietPx;
+  for (int row = 0; row < SETUP_QR_N; row++) {
+    for (int col = 0; col < SETUP_QR_N; col++) {
+      int bit = row * SETUP_QR_N + col;
+      uint8_t v = pgm_read_byte(&SETUP_QR_BITS[bit >> 3]);
+      if (v & (uint8_t)(0x80 >> (bit & 7))) {
+        gfx->fillRect(ox + col * scale, oy + row * scale, scale, scale, SCHWARZ);
+      }
+    }
+  }
+}
+
 void drawSetupScreen() {
   gfx->fillScreen(SCHWARZ);
   gfx->setFont(NULL);
-  textMitte("Kito WLAN-Setup", 14, 2, WEISS);
-  textMitte("WiFi: Kito-Setup", 46, 1, GELB);
-  textMitte("open on your phone:", 66, 1, GRAU);
-  textMitte("http://192.168.4.1", 84, 1, GELB);
-  textMitte("enter SSID + password & Connect", 110, 1, GRAU);
-  const char* st = (portalStatus == "saved") ? "saved, joining..." :
-                   (portalStatus == "failed") ? "invalid, try again" : "waiting for phone...";
-  textMitte(st, 140, 1, BLAU);
+  const int scale = 6;
+  const int quietPx = (172 - SETUP_QR_N * scale) / 2;
+  const int qrPix = SETUP_QR_N * scale + quietPx * 2;
+  zeichneSetupQr(320 - qrPix, 0, scale, quietPx);
+
+  gfx->setTextSize(1);
+  gfx->setTextColor(WEISS);
+  gfx->setCursor(8, 16);
+  gfx->print("1. verbinde dich");
+  gfx->setCursor(8, 32);
+  gfx->print("mit");
+  gfx->setTextSize(2);
+  gfx->setTextColor(GELB);
+  gfx->setCursor(8, 48);
+  gfx->print("Kito-Setup");
+
+  gfx->setTextSize(1);
+  gfx->setTextColor(WEISS);
+  gfx->setCursor(8, 90);
+  gfx->print("2. scanne");
+  gfx->setTextSize(2);
+  gfx->setTextColor(GELB);
+  gfx->setCursor(8, 108);
+  gfx->print("QR-Code");
+
+  const char* st = (portalStatus == "saved") ? "gespeichert..." :
+                   (portalStatus == "failed") ? "nochmal versuchen" : "warte aufs Handy";
+  gfx->setTextSize(1);
+  gfx->setTextColor(BLAU);
+  gfx->setCursor(8, 150);
+  gfx->print(st);
 }
 
 bool runSetupPortal() {
@@ -1617,6 +1680,7 @@ void loop() {
       break;
     case LESESPIEL:
       if (lesespielCheer) {
+        // Cheer-GIF darf den 10-Minuten-Balken ueberdecken; der Balken kommt mit dem naechsten Wort zurueck.
         if (kitoOffen && jetzt >= naechsterFrame) {
           int pause = 50;
           int mehr = gif.playFrame(false, &pause);
@@ -1631,6 +1695,9 @@ void loop() {
       } else if (seiteDirty) {
         zeichneWort();
         seiteDirty = false;
+        neu = true;
+      } else if (leseBalkenPx(jetzt) != leseBalkenGezeichnet) {
+        zeichneLeseBalken(jetzt);
         neu = true;
       }
       break;
