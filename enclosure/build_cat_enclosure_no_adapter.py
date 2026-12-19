@@ -4,7 +4,8 @@ Same Luna-C6 cat as build_cat_enclosure.py, but the left cheek is a compact vert
 pill slot for a straight USB-C cable (no Hama 90° adapter channel). The rear bay is
 hollowed and deepened for an internal 803040 LiPo plus charging electronics, with a
 thin glued pinless backplate, a right-side charge USB-C slot, an SS12D00G3
-slide-switch pocket, and a TP4056 charge-module cradle on the back cover. Exports to
+slide-switch pocket, a TP4056 charge-module cradle, and an Eltichorix boost-module
+cradle on the back cover. Exports to
 out_no_adapter/.
 
 Board-to-World orientation:
@@ -218,6 +219,22 @@ SW_POCKET_H = 4.3                # Inner body pocket Z
 SW_CRADLE_WALL = 1.2
 SW_CRADLE_DEPTH = 2.2
 SW_RECESS_FILLET_R = 0.30
+
+# Eltichorix mini boost, vertical on the inner backplate in the left-hand bay.
+# No seating boss: PCB back sits on the cover inner face Y = HATCH_SPLIT_Y.
+BST_POCKET_X0 = -19.15           # Left registration-lip inner face
+BST_POCKET_X1 = -7.20            # TP4056 -X backstop outer face
+BST_POCKET_W = BST_POCKET_X1 - BST_POCKET_X0  # 11.95 mm
+BST_POCKET_Z0 = 24.20
+BST_POCKET_Z1 = 46.80
+BST_POCKET_H = BST_POCKET_Z1 - BST_POCKET_Z0  # 22.60 mm
+BST_CX = (BST_POCKET_X0 + BST_POCKET_X1) / 2.0
+BST_CZ = (BST_POCKET_Z0 + BST_POCKET_Z1) / 2.0
+BST_WALL = 1.20
+BST_STOP_H = 2.60                # End-stop height: Y = 10.854 .. 13.454
+BST_WIRE_GAP = 5.00
+BST_RAIL_X1 = -6.00              # Lower +X guide rail X = -7.20 .. -6.00
+BST_PCB_H = 3.80
 
 
 # ==============================================================================
@@ -546,8 +563,9 @@ def build_cat_ear_button() -> object:
 
 def build_cat_back_cover() -> object:
     """Build the thin glue-on rear backplate with a hollow perimeter registration lip,
-    cooling slots, an SS12D00G3 slide-switch pocket / finger recess, and a rigid
-    TP4056 charge-module cradle. No screws and no PCB hold-down pins."""
+    cooling slots, an SS12D00G3 slide-switch pocket / finger recess, a rigid
+    TP4056 charge-module cradle, and a vertical Eltichorix boost cradle. No screws
+    and no PCB hold-down pins."""
     cover_gap = 0.30
     lip_inset = 0.35
     cover_outer_y = HATCH_SPLIT_Y + COVER_THICKNESS
@@ -600,12 +618,30 @@ def build_cat_back_cover() -> object:
         backstop_cx = TC_POCKET_X0 - TC_BACKSTOP_T / 2.0
         stop_h = TC_POCKET_H + 2.0 * TC_RAIL_T
         backstop_y0 = rail_y
-        backstop_y1 = TC_SEAT_Y + 0.10
+        backstop_y1 = HATCH_SPLIT_Y + 0.05  # Also retains the boost PCB on the cover inner face
         with Locations(Pos(backstop_cx, (backstop_y0 + backstop_y1) / 2.0, TC_CZ)):
             Box(TC_BACKSTOP_T, backstop_y1 - backstop_y0, stop_h)
         with BuildPart(mode=Mode.SUBTRACT):
             with Locations(Pos(backstop_cx, (backstop_y0 + backstop_y1) / 2.0, TC_CZ)):
                 Box(TC_BACKSTOP_T + 0.40, (backstop_y1 - backstop_y0) + 0.30, TC_WIRE_GAP)
+
+        # Eltichorix boost: left lip is the -X wall, TP4056 backstop is the +X wall.
+        bst_y0 = HATCH_SPLIT_Y - BST_STOP_H
+        bst_y1 = HATCH_SPLIT_Y + 0.05
+        # ±Z end-stops with central wire-exit notches.
+        for sz, z_outer in ((-1.0, BST_POCKET_Z0), (1.0, BST_POCKET_Z1)):
+            stop_cz = z_outer + sz * (BST_WALL / 2.0)
+            with Locations(Pos(BST_CX, (bst_y0 + bst_y1) / 2.0, stop_cz)):
+                Box(BST_POCKET_W, bst_y1 - bst_y0, BST_WALL)
+        # Lower +X guide rail where the boost pocket extends below the TP4056 bottom rail.
+        bst_rail_z0 = BST_POCKET_Z0 - 0.10  # Overlap the bottom end-stop for a manifold union
+        bst_rail_z1 = TC_CZ - TC_POCKET_H / 2.0 - TC_RAIL_T  # 26.90 mm
+        with Locations(Pos(
+            (BST_POCKET_X1 + BST_RAIL_X1) / 2.0,
+            (bst_y0 + bst_y1) / 2.0,
+            (bst_rail_z0 + bst_rail_z1) / 2.0,
+        )):
+            Box(BST_RAIL_X1 - BST_POCKET_X1, bst_y1 - bst_y0, bst_rail_z1 - bst_rail_z0)
 
         # Subtle rear pill ventilation slots behind ESP32-C6 SoC / TP4056 LEDs.
         # Cut only through the plate so the seating boss and rails stay intact.
@@ -638,6 +674,12 @@ def build_cat_back_cover() -> object:
             with BuildSketch(p_slot):
                 SlotOverall(SW_SLOT_W, SW_SLOT_H)
             extrude(amount=COVER_THICKNESS + 0.60)
+
+            # Boost IN/OUT wire-exit notches in the ±Z end-stops.
+            for z_outer, sz in ((BST_POCKET_Z0, -1.0), (BST_POCKET_Z1, 1.0)):
+                stop_cz = z_outer + sz * (BST_WALL / 2.0)
+                with Locations(Pos(BST_CX, (bst_y0 + bst_y1) / 2.0, stop_cz)):
+                    Box(BST_WIRE_GAP, (bst_y1 - bst_y0) + 0.30, BST_WALL + 0.30)
 
     cover = cover_clean.part
     # Small outer-edge fillet on the finger recess; skip if the kernel cannot keep a manifold solid.
@@ -848,6 +890,19 @@ print(
 print(
     f"  rails {TC_RAIL_T:.1f} mm thick x {TC_RAIL_H:.1f} mm tall; "
     f"-X backstop {TC_BACKSTOP_T:.1f} mm with {TC_WIRE_GAP:.1f} mm wire notch"
+)
+print(
+    f"Boost cradle: pocket {BST_POCKET_W:.2f} x {BST_POCKET_H:.2f} mm, "
+    f"X={BST_POCKET_X0:.2f}..{BST_POCKET_X1:.2f} mm, Z={BST_POCKET_Z0:.2f}..{BST_POCKET_Z1:.2f} mm, "
+    f"center X={BST_CX:.3f} Z={BST_CZ:.2f}"
+)
+print(
+    f"  PCB back Y={HATCH_SPLIT_Y:.3f} mm (no boss), module front Y={HATCH_SPLIT_Y - BST_PCB_H:.3f} mm, "
+    f"clear depth in front={HATCH_SPLIT_Y - BST_PCB_H - BAY_Y0:.3f} mm"
+)
+print(
+    f"  ±Z end-stops {BST_WALL:.1f} mm thick x {BST_STOP_H:.1f} mm tall, "
+    f"{BST_WIRE_GAP:.1f} mm wire notches; lower +X rail X={BST_POCKET_X1:.2f}..{BST_RAIL_X1:.2f} mm"
 )
 cover_outer_y = HATCH_SPLIT_Y + COVER_THICKNESS
 print(
