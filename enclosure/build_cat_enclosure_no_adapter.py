@@ -195,16 +195,13 @@ LEVEL3_STATIONS = (
     (51.50, 44.80),
 )
 
-# Level 2 snug 803040 pocket: 40 mm along X, 30 mm along Z, 8 mm thick.
+# Level 2 snug LiPo pocket for the measured 43.0 x 7.6 x 30.0 mm cell.
 BAY_Y0 = USBC_BACK_Y + 0.20      # Starts just behind the board USB-C shell
-BAT_W = 41.00                    # X = -20.50 .. +20.50
-BAT_H = 30.70                    # Z = 18.20 .. 48.90; stays below the ear-flange pocket
-BAT_CZ = 33.55
-BAT_DEPTH = 8.40                 # 8.0 mm LiPo + 0.40 mm
-BAT_Y1 = BAY_Y0 + BAT_DEPTH      # 5.554 mm; Level 3 starts here
-BAT_WIRE_W = 3.20                # -X wire relief so red/black leads are not pinched
-BAT_WIRE_H = 6.00
-BAT_WIRE_CZ = 33.55
+BAT_W = 43.60                    # X = -21.80 .. +21.80; 0.60 mm X clearance
+BAT_H = 30.60                    # Z = 18.20 .. 48.80; stays below the ear-flange pocket
+BAT_CZ = 33.50
+BAT_DEPTH = 8.00                 # 7.6 mm LiPo + 0.40 mm
+BAT_Y1 = BAY_Y0 + BAT_DEPTH      # 5.154 mm; Level 3 starts here
 
 # USB-C cheek port: nominal center tracks the connector in PCB space, then offset
 # rearward so a stiff cable cannot shove the board into the LCD (bright corner pressure).
@@ -530,15 +527,9 @@ def build_cat_body_front() -> object:
             RectangleRounded(inner_w, inner_h, 2.5)
         extrude(amount=BAY_Y0 - inner_y0 + 0.4)
 
-        # Level 2: snug 803040 pocket directly behind the board. Step walls retain X and Z.
+        # Level 2: snug LiPo pocket directly behind the board. Step walls retain X and Z.
         with Locations(Pos(0.0, (BAY_Y0 + BAT_Y1) / 2.0, BAT_CZ)):
             Box(BAT_W, BAT_DEPTH + 0.05, BAT_H)
-        with Locations(Pos(
-            -BAT_W / 2.0 - BAT_WIRE_W / 2.0 + 0.20,
-            (BAY_Y0 + BAT_Y1) / 2.0,
-            BAT_WIRE_CZ,
-        )):
-            Box(BAT_WIRE_W, BAT_DEPTH + 0.05, BAT_WIRE_H)
 
         # Level 3: rear electronics bay, tapered to the backplate opening.
         with BuildSketch(hatch_plane(BAT_Y1 - 0.05)):
