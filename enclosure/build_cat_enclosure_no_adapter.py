@@ -174,26 +174,26 @@ BAY_W = TORSO_W - 2.0 * WALL_MM  # 42.60 mm — 40 mm LiPo with ~1.3 mm side cle
 BAY_H = 39.00                    # Z = 11.50 .. 50.50
 BAY_CZ = 31.00
 HEAD_BAY_W = HEAD_W - 2.0 * WALL_MM  # 49.60 mm cheek hollow in the full-width head band
-HEAD_BAY_Z0 = 28.00
+HEAD_BAY_Z0 = 26.50              # Cheek hollow covers the TP4056 lower rail at Z=26.90
 HEAD_BAY_Z1 = 50.50
 
 # USB-C cheek port: nominal center tracks the connector in PCB space, then offset
 # rearward so a stiff cable cannot shove the board into the LCD (bright corner pressure).
 USBC_PORT_Y_SHIFT = 2.0          # +Y = toward back / away from screen cutout
 
-# Aideepen TP4056 / TC4056 USB-C charger, flat on the inner backplate, USB-C toward +X.
+# HW-373 / TP4056 USB-C charger, flat on the inner backplate, USB-C toward +X.
 TC_CZ = 37.20                    # Pocket Z = 28.40 .. 46.00; >= 6 mm above the switch cradle
-TC_POCKET_W = 26.20              # Inner pocket X for 25.0–26.0 mm boards
+TC_POCKET_W = 28.50              # 28.0 mm HW-373 PCB + 0.50 mm clearance
 TC_POCKET_H = 17.60              # Inner pocket Z for 16.5–17.3 mm boards
-TC_POCKET_X1 = 21.00             # Keep cradle inside the 42.60 mm bay (X <= 21.30)
-TC_POCKET_X0 = TC_POCKET_X1 - TC_POCKET_W
+TC_POCKET_X1 = 22.00             # Flush with the right outer edge of the backplate
+TC_POCKET_X0 = TC_POCKET_X1 - TC_POCKET_W  # -6.50 mm
 TC_CX = (TC_POCKET_X0 + TC_POCKET_X1) / 2.0
 TC_BOSS_H = 1.80                 # Seating pad inward from the cover inner face
 TC_PCB_T = 1.20
 TC_USBC_H = 3.20                 # USB-C height above the PCB
 TC_RAIL_T = 1.50
 TC_RAIL_H = 3.50
-TC_BACKSTOP_T = 2.00
+TC_BACKSTOP_T = 1.25             # Shared divider: X = -7.75 .. -6.50
 TC_WIRE_GAP = 8.00               # Central notch in the -X backstop for B+/B-/OUT+/OUT-
 TC_SEAT_Y = HATCH_SPLIT_Y - TC_BOSS_H                 # 11.654 mm PCB back
 TC_PCB_FRONT_Y = TC_SEAT_Y - TC_PCB_T                 # 10.454 mm
@@ -209,22 +209,24 @@ CHARGE_USBC_SLOT_Y = 6.8         # Pill width along Y
 # SS12D00G3 mini vertical slide switch on the glued backplate (slide along X).
 SW_CX = 0.0
 SW_CZ = 19.0
-SW_RECESS_W = 14.5               # Outer finger recess X
-SW_RECESS_H = 8.5                # Outer finger recess Z
-SW_RECESS_DEPTH = 0.80
 SW_SLOT_W = 5.0                  # Actuator through-slot X (3.5 mm sweep + FDM clearance)
 SW_SLOT_H = 2.3                  # Actuator through-slot Z
 SW_POCKET_W = 9.0                # Inner body pocket X
 SW_POCKET_H = 4.3                # Inner body pocket Z
 SW_CRADLE_WALL = 1.2
 SW_CRADLE_DEPTH = 2.2
-SW_RECESS_FILLET_R = 0.30
+
+# Through-vent pills beside the switch, clear of cradles and the registration lip.
+VENT_SLOT_L = 6.50               # X span 9.50 .. 16.00
+VENT_SLOT_H = 1.80
+VENT_CX = 12.75
+VENT_ZS = (17.50, 20.50)
 
 # Eltichorix mini boost, vertical on the inner backplate in the left-hand bay.
 # No seating boss: PCB back sits on the cover inner face Y = HATCH_SPLIT_Y.
 BST_POCKET_X0 = -19.15           # Left registration-lip inner face
-BST_POCKET_X1 = -7.20            # TP4056 -X backstop outer face
-BST_POCKET_W = BST_POCKET_X1 - BST_POCKET_X0  # 11.95 mm
+BST_POCKET_X1 = -7.75            # TP4056 -X backstop outer face
+BST_POCKET_W = BST_POCKET_X1 - BST_POCKET_X0  # 11.40 mm
 BST_POCKET_Z0 = 24.20
 BST_POCKET_Z1 = 46.80
 BST_POCKET_H = BST_POCKET_Z1 - BST_POCKET_Z0  # 22.60 mm
@@ -233,7 +235,7 @@ BST_CZ = (BST_POCKET_Z0 + BST_POCKET_Z1) / 2.0
 BST_WALL = 1.20
 BST_STOP_H = 2.60                # End-stop height: Y = 10.854 .. 13.454
 BST_WIRE_GAP = 5.00
-BST_RAIL_X1 = -6.00              # Lower +X guide rail X = -7.20 .. -6.00
+BST_RAIL_X1 = -6.55              # Lower +X guide rail X = -7.75 .. -6.55
 BST_PCB_H = 3.80
 
 
@@ -563,13 +565,12 @@ def build_cat_ear_button() -> object:
 
 def build_cat_back_cover() -> object:
     """Build the thin glue-on rear backplate with a hollow perimeter registration lip,
-    cooling slots, an SS12D00G3 slide-switch pocket / finger recess, a rigid
+    through-vents beside the switch, an SS12D00G3 slide-switch pocket, a rigid
     TP4056 charge-module cradle, and a vertical Eltichorix boost cradle. No screws
     and no PCB hold-down pins."""
     cover_gap = 0.30
     lip_inset = 0.35
     cover_outer_y = HATCH_SPLIT_Y + COVER_THICKNESS
-    recess_floor_y = cover_outer_y - SW_RECESS_DEPTH
     with BuildPart() as cover_clean:
         # Thin hatch plate (Y = HATCH_SPLIT_Y .. HATCH_SPLIT_Y + COVER_THICKNESS)
         p_plate = Plane(origin=(0, HATCH_SPLIT_Y, HATCH_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
@@ -643,14 +644,18 @@ def build_cat_back_cover() -> object:
         )):
             Box(BST_RAIL_X1 - BST_POCKET_X1, bst_y1 - bst_y0, bst_rail_z1 - bst_rail_z0)
 
-        # Subtle rear pill ventilation slots behind ESP32-C6 SoC / TP4056 LEDs.
-        # Cut only through the plate so the seating boss and rails stay intact.
+        # Through-vents beside the switch, and the remaining cover cutouts.
         with BuildPart(mode=Mode.SUBTRACT):
-            for sz in (35.5, 39.0, 42.5):
-                p_vent = Plane(origin=(5.5, HATCH_SPLIT_Y, sz), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
-                with BuildSketch(p_vent):
-                    SlotOverall(9.5, 1.80)
-                extrude(amount=COVER_THICKNESS + 0.20)
+            for sx in (-1.0, 1.0):
+                for sz in VENT_ZS:
+                    p_vent = Plane(
+                        origin=(sx * VENT_CX, HATCH_SPLIT_Y - 0.20, sz),
+                        x_dir=(1, 0, 0),
+                        z_dir=(0, 1, 0),
+                    )
+                    with BuildSketch(p_vent):
+                        SlotOverall(VENT_SLOT_L, VENT_SLOT_H)
+                    extrude(amount=COVER_THICKNESS + 0.40)
 
             # Interrupt the +X registration lip where the TP4056 / USB-C approach the right wall.
             # Keep the cut inside the lip Y-band so the seating boss stays intact.
@@ -663,13 +668,7 @@ def build_cat_back_cover() -> object:
             )):
                 Box(TC_POCKET_X1 - 18.00, (HATCH_SPLIT_Y + 0.15) - lip_y0, lip_notch_z)
 
-            # Outer finger recess on the +Y face, leaving 1.10 mm wall around the slot.
-            p_recess = Plane(origin=(SW_CX, recess_floor_y, SW_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
-            with BuildSketch(p_recess):
-                SlotOverall(SW_RECESS_W, SW_RECESS_H)
-            extrude(amount=SW_RECESS_DEPTH + 0.20)
-
-            # Actuator through-slot through the remaining plate wall and recess floor.
+            # Actuator through-slot through the flat 1.90 mm plate.
             p_slot = Plane(origin=(SW_CX, HATCH_SPLIT_Y - 0.30, SW_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
             with BuildSketch(p_slot):
                 SlotOverall(SW_SLOT_W, SW_SLOT_H)
@@ -681,20 +680,7 @@ def build_cat_back_cover() -> object:
                 with Locations(Pos(BST_CX, (bst_y0 + bst_y1) / 2.0, stop_cz)):
                     Box(BST_WIRE_GAP, (bst_y1 - bst_y0) + 0.30, BST_WALL + 0.30)
 
-    cover = cover_clean.part
-    # Small outer-edge fillet on the finger recess; skip if the kernel cannot keep a manifold solid.
-    try:
-        recess_edges = [
-            e for e in cover.edges()
-            if abs(e.center().Y - cover_outer_y) < 0.05
-            and abs(e.center().X - SW_CX) <= SW_RECESS_W / 2.0 + 0.4
-            and abs(e.center().Z - SW_CZ) <= SW_RECESS_H / 2.0 + 0.4
-        ]
-        if recess_edges:
-            cover = fillet(recess_edges, radius=SW_RECESS_FILLET_R)
-    except Exception:
-        pass
-    return cover
+    return cover_clean.part
 
 
 def build_fit_test_coupon(body):
@@ -889,7 +875,7 @@ print(
 )
 print(
     f"  rails {TC_RAIL_T:.1f} mm thick x {TC_RAIL_H:.1f} mm tall; "
-    f"-X backstop {TC_BACKSTOP_T:.1f} mm with {TC_WIRE_GAP:.1f} mm wire notch"
+    f"-X backstop {TC_BACKSTOP_T:.2f} mm with {TC_WIRE_GAP:.1f} mm wire notch"
 )
 print(
     f"Boost cradle: pocket {BST_POCKET_W:.2f} x {BST_POCKET_H:.2f} mm, "
@@ -910,13 +896,13 @@ print(
     f"slide along X, body length along X"
 )
 print(
-    f"  outer finger recess: {SW_RECESS_W:.1f} x {SW_RECESS_H:.1f} mm, "
-    f"{SW_RECESS_DEPTH:.2f} mm deep, floor Y={cover_outer_y - SW_RECESS_DEPTH:.3f} mm, "
-    f"outer face Y={cover_outer_y:.3f} mm"
+    f"  outer face flat at Y={cover_outer_y:.3f} mm; actuator through-slot: "
+    f"{SW_SLOT_W:.1f} x {SW_SLOT_H:.1f} mm at (X={SW_CX:.2f}, Z={SW_CZ:.2f}), "
+    f"through Y={HATCH_SPLIT_Y:.3f}..{cover_outer_y:.3f} mm"
 )
 print(
-    f"  actuator through-slot: {SW_SLOT_W:.1f} x {SW_SLOT_H:.1f} mm at "
-    f"(X={SW_CX:.2f}, Z={SW_CZ:.2f}), through Y={HATCH_SPLIT_Y:.3f}..{cover_outer_y - SW_RECESS_DEPTH:.3f} mm"
+    f"  through-vents: {VENT_SLOT_L:.1f} x {VENT_SLOT_H:.1f} mm pills at "
+    f"X=±{VENT_CX:.2f}, Z={VENT_ZS[0]:.1f}/{VENT_ZS[1]:.1f}"
 )
 print(
     f"  inner cradle: pocket {SW_POCKET_W:.1f} x {SW_POCKET_H:.1f} mm, "
