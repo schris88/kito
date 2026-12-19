@@ -3,8 +3,8 @@
 Same Luna-C6 cat as build_cat_enclosure.py, but the left cheek is a compact vertical
 pill slot for a straight USB-C cable (no Hama 90° adapter channel). The rear bay is
 hollowed and deepened for an internal 803040 LiPo plus charging electronics, with a
-thin glued pinless backplate, a right-side charge USB-C slot, and an SS12D00G3
-slide-switch pocket on the back cover. Exports to
+thin glued pinless backplate, a right-side charge USB-C slot, an SS12D00G3
+slide-switch pocket, and a TP4056 charge-module cradle on the back cover. Exports to
 out_no_adapter/.
 
 Board-to-World orientation:
@@ -180,9 +180,28 @@ HEAD_BAY_Z1 = 50.50
 # rearward so a stiff cable cannot shove the board into the LCD (bright corner pressure).
 USBC_PORT_Y_SHIFT = 2.0          # +Y = toward back / away from screen cutout
 
-# Right-side (+X) charge USB-C in the rear battery bay, opposite the board port.
-CHARGE_USBC_Y = 6.40
-CHARGE_USBC_Z = 30.50
+# Aideepen TP4056 / TC4056 USB-C charger, flat on the inner backplate, USB-C toward +X.
+TC_CZ = 37.20                    # Pocket Z = 28.40 .. 46.00; >= 6 mm above the switch cradle
+TC_POCKET_W = 26.20              # Inner pocket X for 25.0–26.0 mm boards
+TC_POCKET_H = 17.60              # Inner pocket Z for 16.5–17.3 mm boards
+TC_POCKET_X1 = 21.00             # Keep cradle inside the 42.60 mm bay (X <= 21.30)
+TC_POCKET_X0 = TC_POCKET_X1 - TC_POCKET_W
+TC_CX = (TC_POCKET_X0 + TC_POCKET_X1) / 2.0
+TC_BOSS_H = 1.80                 # Seating pad inward from the cover inner face
+TC_PCB_T = 1.20
+TC_USBC_H = 3.20                 # USB-C height above the PCB
+TC_RAIL_T = 1.50
+TC_RAIL_H = 3.50
+TC_BACKSTOP_T = 2.00
+TC_WIRE_GAP = 8.00               # Central notch in the -X backstop for B+/B-/OUT+/OUT-
+TC_SEAT_Y = HATCH_SPLIT_Y - TC_BOSS_H                 # 11.654 mm PCB back
+TC_PCB_FRONT_Y = TC_SEAT_Y - TC_PCB_T                 # 10.454 mm
+TC_USBC_CY = TC_PCB_FRONT_Y - TC_USBC_H / 2.0         # 8.854 mm
+TC_USBC_FRONT_Y = TC_PCB_FRONT_Y - TC_USBC_H          # 7.254 mm
+
+# Right-side (+X) charge USB-C aligned to the mounted TP4056 receptacle.
+CHARGE_USBC_Y = TC_USBC_CY
+CHARGE_USBC_Z = TC_CZ
 CHARGE_USBC_SLOT_Z = 12.2        # Pill length along Z
 CHARGE_USBC_SLOT_Y = 6.8         # Pill width along Y
 
@@ -527,8 +546,8 @@ def build_cat_ear_button() -> object:
 
 def build_cat_back_cover() -> object:
     """Build the thin glue-on rear backplate with a hollow perimeter registration lip,
-    cooling slots, and an SS12D00G3 slide-switch pocket / finger recess. No screws
-    and no PCB hold-down pins."""
+    cooling slots, an SS12D00G3 slide-switch pocket / finger recess, and a rigid
+    TP4056 charge-module cradle. No screws and no PCB hold-down pins."""
     cover_gap = 0.30
     lip_inset = 0.35
     cover_outer_y = HATCH_SPLIT_Y + COVER_THICKNESS
@@ -563,13 +582,50 @@ def build_cat_back_cover() -> object:
             Rectangle(SW_POCKET_W, SW_POCKET_H, mode=Mode.SUBTRACT)
         extrude(amount=SW_CRADLE_DEPTH + 0.05)
 
-        # Subtle rear pill ventilation slots behind ESP32-C6 SoC
+        # TP4056 seating boss on the inner face; PCB back sits at TC_SEAT_Y.
+        p_boss = Plane(origin=(TC_CX, TC_SEAT_Y, TC_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+        with BuildSketch(p_boss):
+            Rectangle(TC_POCKET_W, TC_POCKET_H + 0.20)
+        extrude(amount=TC_BOSS_H + 0.05)
+
+        # ±Z guide rails holding the PCB edges; USB-C stays open toward +X.
+        rail_y = TC_SEAT_Y - TC_RAIL_H
+        for sz in (-1.0, 1.0):
+            rail_cz = TC_CZ + sz * (TC_POCKET_H / 2.0 + TC_RAIL_T / 2.0)
+            with Locations(Pos(TC_CX, (rail_y + TC_SEAT_Y) / 2.0, rail_cz)):
+                Box(TC_POCKET_W, TC_RAIL_H, TC_RAIL_T)
+
+        # -X anti-push backstop with a central wire-exit notch; corner stops take insertion force.
+        # Overlap the seating boss slightly so the union stays manifold at the seat plane.
+        backstop_cx = TC_POCKET_X0 - TC_BACKSTOP_T / 2.0
+        stop_h = TC_POCKET_H + 2.0 * TC_RAIL_T
+        backstop_y0 = rail_y
+        backstop_y1 = TC_SEAT_Y + 0.10
+        with Locations(Pos(backstop_cx, (backstop_y0 + backstop_y1) / 2.0, TC_CZ)):
+            Box(TC_BACKSTOP_T, backstop_y1 - backstop_y0, stop_h)
+        with BuildPart(mode=Mode.SUBTRACT):
+            with Locations(Pos(backstop_cx, (backstop_y0 + backstop_y1) / 2.0, TC_CZ)):
+                Box(TC_BACKSTOP_T + 0.40, (backstop_y1 - backstop_y0) + 0.30, TC_WIRE_GAP)
+
+        # Subtle rear pill ventilation slots behind ESP32-C6 SoC / TP4056 LEDs.
+        # Cut only through the plate so the seating boss and rails stay intact.
         with BuildPart(mode=Mode.SUBTRACT):
             for sz in (35.5, 39.0, 42.5):
-                p_vent = Plane(origin=(5.5, HATCH_SPLIT_Y - 0.4, sz), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+                p_vent = Plane(origin=(5.5, HATCH_SPLIT_Y, sz), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
                 with BuildSketch(p_vent):
                     SlotOverall(9.5, 1.80)
-                extrude(amount=COVER_THICKNESS + 1.2)
+                extrude(amount=COVER_THICKNESS + 0.20)
+
+            # Interrupt the +X registration lip where the TP4056 / USB-C approach the right wall.
+            # Keep the cut inside the lip Y-band so the seating boss stays intact.
+            lip_notch_z = TC_POCKET_H + 2.0 * TC_RAIL_T + 1.20
+            lip_y0 = HATCH_SPLIT_Y - COVER_LIP_DEPTH + 0.05
+            with Locations(Pos(
+                (TC_POCKET_X1 + 21.20) / 2.0,
+                (lip_y0 + HATCH_SPLIT_Y + 0.15) / 2.0,
+                TC_CZ,
+            )):
+                Box(TC_POCKET_X1 - 18.00, (HATCH_SPLIT_Y + 0.15) - lip_y0, lip_notch_z)
 
             # Outer finger recess on the +Y face, leaving 1.10 mm wall around the slot.
             p_recess = Plane(origin=(SW_CX, recess_floor_y, SW_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
@@ -776,8 +832,22 @@ print(
     f"behind STANDOFF_BACK_Y ({STANDOFF_BACK_Y:.3f}) = {HATCH_SPLIT_Y - STANDOFF_BACK_Y:.3f} mm"
 )
 print(
-    f"Right charge USB-C slot: +X wall, Y={CHARGE_USBC_Y:.2f} mm, Z={CHARGE_USBC_Z:.2f} mm, "
+    f"Right charge USB-C slot: +X wall, Y={CHARGE_USBC_Y:.3f} mm, Z={CHARGE_USBC_Z:.2f} mm, "
     f"pill {CHARGE_USBC_SLOT_Y:.1f} mm Y x {CHARGE_USBC_SLOT_Z:.1f} mm Z"
+)
+print(
+    f"TP4056 cradle: pocket {TC_POCKET_W:.1f} x {TC_POCKET_H:.1f} mm, "
+    f"X={TC_POCKET_X0:.2f}..{TC_POCKET_X1:.2f} mm, Z={TC_CZ - TC_POCKET_H/2:.2f}..{TC_CZ + TC_POCKET_H/2:.2f} mm, "
+    f"center X={TC_CX:.2f} Z={TC_CZ:.2f}"
+)
+print(
+    f"  boss seat Y={TC_SEAT_Y:.3f} mm ({TC_BOSS_H:.2f} mm pad), "
+    f"USB-C center Y={TC_USBC_CY:.3f} mm, USB-C front Y={TC_USBC_FRONT_Y:.3f} mm, "
+    f"clear depth in front={TC_USBC_FRONT_Y - BAY_Y0:.3f} mm"
+)
+print(
+    f"  rails {TC_RAIL_T:.1f} mm thick x {TC_RAIL_H:.1f} mm tall; "
+    f"-X backstop {TC_BACKSTOP_T:.1f} mm with {TC_WIRE_GAP:.1f} mm wire notch"
 )
 cover_outer_y = HATCH_SPLIT_Y + COVER_THICKNESS
 print(
