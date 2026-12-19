@@ -2,10 +2,10 @@
 
 Same Luna-C6 cat as build_cat_enclosure.py, but the left cheek is a compact vertical
 pill slot for a straight USB-C cable (no Hama 90° adapter channel). The rear bay is
-hollowed and deepened for an internal 803040 LiPo plus charging electronics, with a
-thin glued pinless backplate, a right-side charge USB-C slot, an SS12D00G3
-slide-switch pocket, a TP4056 charge-module cradle, and an Eltichorix boost-module
-cradle on the back cover. Exports to
+deepened for an internal 803040 LiPo plus charging electronics, with thick cheeks,
+a snug battery pocket, a tapered flush backplate, a right-side charge USB-C slot,
+an SS12D00G3 slide-switch pocket, a TP4056 charge-module cradle, and an
+Eltichorix boost-module cradle on the back cover. Exports to
 out_no_adapter/.
 
 Board-to-World orientation:
@@ -46,7 +46,9 @@ from build123d import (
     import_step,
     loft,
     sweep,
+    vertices,
 )
+from build123d import add
 
 # ==============================================================================
 # 1. PARAMETRIC DIMENSIONS & BOARD DATUMS (mm, verified from Waveshare STEP/PDF)
@@ -132,11 +134,12 @@ EAR_MAX_TRAVEL_MM = BOOT_REST_GAP_MM + BOOT_ACTUATION_STROKE_MM  # 0.75 mm hard 
 
 # Compact enclosure proportions ("Luna-C6 v2" seated cat).
 # Outer X/Z stay unchanged; only +Y depth grows for the internal battery bay.
-WALL_MM = 2.20                   # FDM cheek / torso wall after hollowing
+WALL_MM = 2.20                   # Minimum torso wall; cheeks stay thicker than this
 COVER_THICKNESS = 1.90           # Thin glued backplate (was 3.20 mm)
 COVER_LIP_DEPTH = 1.40           # Thin perimeter registration flange
-COVER_LIP_WALL = 1.80            # Radial width of the hollow registration ring
+COVER_LIP_WALL = 1.60            # Radial width of the hollow registration ring
 USABLE_REAR_DEPTH = 16.50        # Free depth behind USBC_BACK_Y with cover closed
+RABBET_CLEAR_MM = 0.28           # Perimeter clearance between backplate and rear rabbet
 
 HEAD_W = 54.0                    # Head width (X = -27.0 .. +27.0) — unchanged
 HEAD_BACK_Y = USBC_BACK_Y + USABLE_REAR_DEPTH + COVER_THICKNESS  # 15.354 mm
@@ -144,13 +147,14 @@ HEAD_D = HEAD_BACK_Y - HEAD_FRONT_Y                             # 29.354 mm
 HEAD_CY = (HEAD_FRONT_Y + HEAD_BACK_Y) / 2.0                    # 0.677 mm
 HEAD_H = 36.0                    # Z = 21.5 .. 57.5 — unchanged
 HEAD_CZ = 39.50
-HEAD_FILLET_R = 6.0
+HEAD_FILLET_R = 4.0              # Rear face stays wide enough for a flush 46.3 mm plate
 
 TORSO_W = 47.0                   # Seated body width (X = -23.5 .. +23.5) — unchanged
 TORSO_FRONT_Y = -14.00
-TORSO_BACK_Y = 16.00             # Slightly behind the deeper head, matching original stance
-TORSO_D = TORSO_BACK_Y - TORSO_FRONT_Y                          # 30.00 mm
-TORSO_CY = (TORSO_FRONT_Y + TORSO_BACK_Y) / 2.0                 # 1.00 mm
+TORSO_BACK_Y = HEAD_BACK_Y       # Rear planes coplanar so the backplate sits flush
+TORSO_D = TORSO_BACK_Y - TORSO_FRONT_Y                          # 29.354 mm
+TORSO_CY = (TORSO_FRONT_Y + TORSO_BACK_Y) / 2.0                 # 0.677 mm
+TORSO_FILLET_R = 4.5             # Lower rear stays wide enough for the tapered plate
 
 EAR_X = abs(BOOT_W_X)            # 12.149 mm (symmetric left & right ear X!)
 EAR_CY = -3.10                   # Centered on flat head crown; Y = -7.00 .. +0.80 covers BOOT (-6.70 .. -4.50) & clears lip (+1.00)
@@ -164,18 +168,43 @@ EAR_FLANGE_D = 7.80              # Captive flange Y depth (Y = -7.00 .. +0.80 ->
 
 # Flush glue-on rear hatch (no screws, no PCB hold-down pins).
 HATCH_SPLIT_Y = USBC_BACK_Y + USABLE_REAR_DEPTH  # 13.454 mm; thin lip does not eat this depth
-HATCH_W = 44.6                   # Fits 40 mm LiPo through the opening; torso walls stay intact
-HATCH_H = 41.0                   # Z = 10.70 .. 51.70; shelf around the 39 mm bay, below the roof
-HATCH_CZ = 31.20
+HATCH_Z0 = 11.50
+HATCH_Z1 = 51.50
+HATCH_CZ = (HATCH_Z0 + HATCH_Z1) / 2.0
 
-# Rear battery / charge-electronics bay (hollowed cheeks + lower torso, 2.2 mm walls).
+# Tapered backplate: wide in the head, narrower in the filleted lower torso.
+# Stations are (Z, full width). Rabbet = plate + 2 * RABBET_CLEAR_MM.
+PLATE_STATIONS = (
+    (11.50, 37.00),
+    (16.00, 37.40),
+    (19.00, 38.20),
+    (22.00, 40.00),
+    (25.00, 46.30),
+    (28.00, 46.30),
+    (51.50, 46.30),
+)
+# Level 3 rear opening, smaller than the plate so the rabbet shelf remains.
+# Head band is 44.80 mm so the TP4056 +X rail at X=22.00 still clears.
+LEVEL3_STATIONS = (
+    (11.50, 34.80),
+    (16.00, 35.20),
+    (19.00, 36.00),
+    (22.00, 37.80),
+    (25.00, 44.80),
+    (28.00, 44.80),
+    (51.50, 44.80),
+)
+
+# Level 2 snug 803040 pocket: 40 mm along X, 30 mm along Z, 8 mm thick.
 BAY_Y0 = USBC_BACK_Y + 0.20      # Starts just behind the board USB-C shell
-BAY_W = TORSO_W - 2.0 * WALL_MM  # 42.60 mm — 40 mm LiPo with ~1.3 mm side clearance
-BAY_H = 39.00                    # Z = 11.50 .. 50.50
-BAY_CZ = 31.00
-HEAD_BAY_W = HEAD_W - 2.0 * WALL_MM  # 49.60 mm cheek hollow in the full-width head band
-HEAD_BAY_Z0 = 26.50              # Cheek hollow covers the TP4056 lower rail at Z=26.90
-HEAD_BAY_Z1 = 50.50
+BAT_W = 41.00                    # X = -20.50 .. +20.50
+BAT_H = 30.70                    # Z = 18.20 .. 48.90; stays below the ear-flange pocket
+BAT_CZ = 33.55
+BAT_DEPTH = 8.40                 # 8.0 mm LiPo + 0.40 mm
+BAT_Y1 = BAY_Y0 + BAT_DEPTH      # 5.554 mm; Level 3 starts here
+BAT_WIRE_W = 3.20                # -X wire relief so red/black leads are not pinched
+BAT_WIRE_H = 6.00
+BAT_WIRE_CZ = 33.55
 
 # USB-C cheek port: nominal center tracks the connector in PCB space, then offset
 # rearward so a stiff cable cannot shove the board into the LCD (bright corner pressure).
@@ -216,15 +245,16 @@ SW_POCKET_H = 4.3                # Inner body pocket Z
 SW_CRADLE_WALL = 1.2
 SW_CRADLE_DEPTH = 2.2
 
-# Through-vent pills beside the switch, clear of cradles and the registration lip.
-VENT_SLOT_L = 6.50               # X span 9.50 .. 16.00
+# Through-vent pills beside the switch, tucked inside the tapered lower lip.
+VENT_SLOT_L = 5.50               # X span 8.00 .. 13.50
 VENT_SLOT_H = 1.80
-VENT_CX = 12.75
+VENT_CX = 10.75
 VENT_ZS = (17.50, 20.50)
 
 # Eltichorix mini boost, vertical on the inner backplate in the left-hand bay.
 # No seating boss: PCB back sits on the cover inner face Y = HATCH_SPLIT_Y.
-BST_POCKET_X0 = -19.15           # Left registration-lip inner face
+BST_POCKET_X0 = -19.15           # Left guide-rail inner face
+BST_LEFT_RAIL_X0 = -19.95        # Left rail X = -19.95 .. -19.15, inside the tapered bay
 BST_POCKET_X1 = -7.75            # TP4056 -X backstop outer face
 BST_POCKET_W = BST_POCKET_X1 - BST_POCKET_X0  # 11.40 mm
 BST_POCKET_Z0 = 24.20
@@ -242,6 +272,24 @@ BST_PCB_H = 3.80
 # ==============================================================================
 # 2. GEOMETRY HELPERS
 # ==============================================================================
+
+def hatch_plane(y: float) -> Plane:
+    """Sketch plane on the rear XZ face. Local +Y maps to world -Z, so negate Z."""
+    return Plane(origin=(0.0, y, 0.0), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+
+
+def add_tapered_hatch_sketch(stations, inset: float = 0.0) -> None:
+    """Draw the tapered head-to-torso hatch outline, optionally inset on every side."""
+    pts = []
+    for z, width in stations:
+        half = width / 2.0 - inset
+        pts.append((half, -z))
+    for z, width in reversed(stations):
+        half = width / 2.0 - inset
+        pts.append((-half, -z))
+    Polygon(*pts)
+    fillet(vertices(), radius=2.2)
+
 
 def pcb_to_world(px: float, py: float, pz: float) -> tuple[float, float, float]:
     """Convert Waveshare STEP local coordinates to world coordinates."""
@@ -340,7 +388,7 @@ def build_cat_body_front() -> object:
     with BuildPart() as torso_bp:
         with Locations(Pos(0, TORSO_CY, 11.0)):
             Box(TORSO_W, TORSO_D, 26.0)
-        fillet(torso_bp.edges(), radius=6.8)
+        fillet(torso_bp.edges(), radius=TORSO_FILLET_R)
 
     # 2. Smooth organic rounded cat head
     with BuildPart() as head_bp:
@@ -352,10 +400,10 @@ def build_cat_body_front() -> object:
     with BuildPart() as neck_bp:
         with BuildSketch(Plane.XY.offset(17.5)):
             with Locations((0, TORSO_CY)):
-                RectangleRounded(TORSO_W - 2.0, TORSO_D - 1.5, 6.5)
+                RectangleRounded(TORSO_W - 2.0, TORSO_D, 4.0)
         with BuildSketch(Plane.XY.offset(27.5)):
             with Locations((0, HEAD_CY)):
-                RectangleRounded(HEAD_W - 2.0, HEAD_D, 6.5)
+                RectangleRounded(HEAD_W - 2.0, HEAD_D, 4.0)
         loft(ruled=True)
 
     # 3. Prominent seated front paws with 3 divided toes per paw!
@@ -472,13 +520,7 @@ def build_cat_body_front() -> object:
         with Locations(Pos(RST_W_X, RST_W_Y, 28.70)):
             Box(6.8, 4.8, 2.6)
 
-        # Rear service opening & stepped hatch registration shelf
-        p_hatch = Plane(origin=(0, HATCH_SPLIT_Y, HATCH_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
-        with BuildSketch(p_hatch):
-            RectangleRounded(HATCH_W + 0.6, HATCH_H + 0.6, 5.2)
-        extrude(amount=20.0)
-
-        # Board-side inner cavity (keeps the original PCB rear clearance in front of the bay).
+        # Board-side inner cavity (keeps the original PCB rear clearance in front of Level 2).
         inner_w = 40.60
         inner_h = 33.40
         inner_cz = 33.95          # Z = 17.25 .. 50.65 (leaves 2.85 mm roof + shelf intact)
@@ -488,19 +530,25 @@ def build_cat_body_front() -> object:
             RectangleRounded(inner_w, inner_h, 2.5)
         extrude(amount=BAY_Y0 - inner_y0 + 0.4)
 
-        # Rear battery / electronics bay: hollow thick cheeks and the solid lower torso.
-        p_bay = Plane(origin=(0.0, BAY_Y0, BAY_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
-        with BuildSketch(p_bay):
-            RectangleRounded(BAY_W, BAY_H, 2.5)
-        extrude(amount=HATCH_SPLIT_Y - BAY_Y0 + 0.5)
+        # Level 2: snug 803040 pocket directly behind the board. Step walls retain X and Z.
+        with Locations(Pos(0.0, (BAY_Y0 + BAT_Y1) / 2.0, BAT_CZ)):
+            Box(BAT_W, BAT_DEPTH + 0.05, BAT_H)
+        with Locations(Pos(
+            -BAT_W / 2.0 - BAT_WIRE_W / 2.0 + 0.20,
+            (BAY_Y0 + BAT_Y1) / 2.0,
+            BAT_WIRE_CZ,
+        )):
+            Box(BAT_WIRE_W, BAT_DEPTH + 0.05, BAT_WIRE_H)
 
-        # Extra cheek hollow in the full-width head band so side walls land near WALL_MM.
-        head_bay_h = HEAD_BAY_Z1 - HEAD_BAY_Z0
-        head_bay_cz = (HEAD_BAY_Z0 + HEAD_BAY_Z1) / 2.0
-        p_head_bay = Plane(origin=(0.0, BAY_Y0, head_bay_cz), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
-        with BuildSketch(p_head_bay):
-            RectangleRounded(HEAD_BAY_W, head_bay_h, 2.5)
-        extrude(amount=HATCH_SPLIT_Y - BAY_Y0 + 0.5)
+        # Level 3: rear electronics bay, tapered to the backplate opening.
+        with BuildSketch(hatch_plane(BAT_Y1 - 0.05)):
+            add_tapered_hatch_sketch(LEVEL3_STATIONS)
+        extrude(amount=HATCH_SPLIT_Y - BAT_Y1 + 0.15)
+
+        # Outer rabbet so the 1.90 mm backplate sits flush with the rear face.
+        with BuildSketch(hatch_plane(HATCH_SPLIT_Y)):
+            add_tapered_hatch_sketch(PLATE_STATIONS, inset=-RABBET_CLEAR_MM)
+        extrude(amount=COVER_THICKNESS + 0.40)
 
         # Clean elliptical left ear guide bore straight through the 4.00 mm roof (Z = 53.50 .. 57.50)
         with BuildSketch(Plane.XY.offset(EAR_FLANGE_CEIL_Z - 0.10)):
@@ -526,11 +574,11 @@ def build_cat_body_front() -> object:
                 SlotOverall(CHARGE_USBC_SLOT_Z, CHARGE_USBC_SLOT_Y)
         extrude(amount=14.0)
 
-        # RESET Pinhole Access from Bottom Base (Z = 0 straight up to RST switch at Z = 28.14)
-        with Locations(Pos(RST_W_X, RST_W_Y, 6.0)):
-            Cylinder(radius=3.8, height=12.5)
-        with Locations(Pos(RST_W_X, RST_W_Y, 19.2)):
-            Cylinder(radius=1.30, height=16.5)
+        # RESET pinhole: paperclip / SIM-pin size, kept inside the front wall.
+        with Locations(Pos(RST_W_X, RST_W_Y, 0.75)):
+            Cylinder(radius=1.80, height=1.50)
+        with Locations(Pos(RST_W_X, RST_W_Y, 14.00)):
+            Cylinder(radius=1.05, height=28.00)
 
     return solid - cutters.part
 
@@ -568,25 +616,24 @@ def build_cat_back_cover() -> object:
     through-vents beside the switch, an SS12D00G3 slide-switch pocket, a rigid
     TP4056 charge-module cradle, and a vertical Eltichorix boost cradle. No screws
     and no PCB hold-down pins."""
-    cover_gap = 0.30
-    lip_inset = 0.35
     cover_outer_y = HATCH_SPLIT_Y + COVER_THICKNESS
-    with BuildPart() as cover_clean:
-        # Thin hatch plate (Y = HATCH_SPLIT_Y .. HATCH_SPLIT_Y + COVER_THICKNESS)
-        p_plate = Plane(origin=(0, HATCH_SPLIT_Y, HATCH_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
-        with BuildSketch(p_plate):
-            RectangleRounded(HATCH_W - 2 * cover_gap, HATCH_H - 2 * cover_gap, 5.0)
-        extrude(amount=COVER_THICKNESS)
-
-        # Hollow perimeter registration lip — center stays open so usable rear depth
-        # is measured to the inner face of the thin plate, not eaten by a solid block.
-        lip_w = BAY_W - 2 * lip_inset
-        lip_h = BAY_H - 2 * lip_inset
-        p_lip = Plane(origin=(0.0, HATCH_SPLIT_Y - COVER_LIP_DEPTH, BAY_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
-        with BuildSketch(p_lip):
-            RectangleRounded(lip_w, lip_h, 2.0)
-            RectangleRounded(lip_w - 2 * COVER_LIP_WALL, lip_h - 2 * COVER_LIP_WALL, 1.4, mode=Mode.SUBTRACT)
+    with BuildPart() as lip_bp:
+        # Hollow tapered registration lip. Center stays open so usable rear depth
+        # is measured to the inner face of the thin plate.
+        with BuildSketch(hatch_plane(HATCH_SPLIT_Y - COVER_LIP_DEPTH)):
+            add_tapered_hatch_sketch(LEVEL3_STATIONS, inset=0.20)
         extrude(amount=COVER_LIP_DEPTH + 0.10)
+        with BuildPart(mode=Mode.SUBTRACT):
+            with BuildSketch(hatch_plane(HATCH_SPLIT_Y - COVER_LIP_DEPTH - 0.05)):
+                add_tapered_hatch_sketch(LEVEL3_STATIONS, inset=0.20 + COVER_LIP_WALL)
+            extrude(amount=COVER_LIP_DEPTH + 0.25)
+
+    with BuildPart() as cover_clean:
+        # Thin tapered hatch plate, flush with the rear face at Y = HEAD_BACK_Y.
+        with BuildSketch(hatch_plane(HATCH_SPLIT_Y)):
+            add_tapered_hatch_sketch(PLATE_STATIONS)
+        extrude(amount=COVER_THICKNESS)
+        add(lip_bp.part)
 
         # Inner SS12D00G3 retention rim, open toward -Y so the body drops in from inside.
         cradle_w = SW_POCKET_W + 2.0 * SW_CRADLE_WALL
@@ -626,9 +673,15 @@ def build_cat_back_cover() -> object:
             with Locations(Pos(backstop_cx, (backstop_y0 + backstop_y1) / 2.0, TC_CZ)):
                 Box(TC_BACKSTOP_T + 0.40, (backstop_y1 - backstop_y0) + 0.30, TC_WIRE_GAP)
 
-        # Eltichorix boost: left lip is the -X wall, TP4056 backstop is the +X wall.
+        # Eltichorix boost: left rail is the -X wall, TP4056 backstop is the +X wall.
         bst_y0 = HATCH_SPLIT_Y - BST_STOP_H
         bst_y1 = HATCH_SPLIT_Y + 0.05
+        with Locations(Pos(
+            (BST_LEFT_RAIL_X0 + BST_POCKET_X0) / 2.0,
+            (bst_y0 + bst_y1) / 2.0,
+            BST_CZ,
+        )):
+            Box(BST_POCKET_X0 - BST_LEFT_RAIL_X0, bst_y1 - bst_y0, BST_POCKET_H + 0.20)
         # ±Z end-stops with central wire-exit notches.
         for sz, z_outer in ((-1.0, BST_POCKET_Z0), (1.0, BST_POCKET_Z1)):
             stop_cz = z_outer + sz * (BST_WALL / 2.0)
@@ -662,11 +715,11 @@ def build_cat_back_cover() -> object:
             lip_notch_z = TC_POCKET_H + 2.0 * TC_RAIL_T + 1.20
             lip_y0 = HATCH_SPLIT_Y - COVER_LIP_DEPTH + 0.05
             with Locations(Pos(
-                (TC_POCKET_X1 + 21.20) / 2.0,
+                (TC_POCKET_X1 + 23.40) / 2.0,
                 (lip_y0 + HATCH_SPLIT_Y + 0.15) / 2.0,
                 TC_CZ,
             )):
-                Box(TC_POCKET_X1 - 18.00, (HATCH_SPLIT_Y + 0.15) - lip_y0, lip_notch_z)
+                Box(23.40 - TC_POCKET_X1 + 1.20, (HATCH_SPLIT_Y + 0.15) - lip_y0, lip_notch_z)
 
             # Actuator through-slot through the flat 1.90 mm plate.
             p_slot = Plane(origin=(SW_CX, HATCH_SPLIT_Y - 0.30, SW_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
@@ -851,9 +904,19 @@ outer_y = max(body_bb.max.Y, cover_bb.max.Y) - body_bb.min.Y
 outer_z = body_bb.max.Z - body_bb.min.Z
 print(f"Outer dimensions X x Y x Z = {outer_x:.3f} x {outer_y:.3f} x {outer_z:.3f} mm")
 print(
-    "Usable rear cavity X x Y x Z = "
-    f"{BAY_W:.2f} x {USABLE_REAR_DEPTH:.2f} x {BAY_H:.2f} mm "
-    f"(head cheek hollow {HEAD_BAY_W:.2f} mm wide)"
+    "Level 2 battery pocket X x Y x Z = "
+    f"{BAT_W:.2f} x {BAT_DEPTH:.2f} x {BAT_H:.2f} mm "
+    f"(Y={BAY_Y0:.3f}..{BAT_Y1:.3f}, Z={BAT_CZ - BAT_H/2:.2f}..{BAT_CZ + BAT_H/2:.2f})"
+)
+print(
+    "Level 3 electronics bay Y = "
+    f"{BAT_Y1:.3f}..{HATCH_SPLIT_Y:.3f} mm; "
+    f"head opening {LEVEL3_STATIONS[4][1]:.2f} mm, lower opening {LEVEL3_STATIONS[0][1]:.2f} mm"
+)
+print(
+    "Backplate taper: "
+    f"head {PLATE_STATIONS[4][1]:.2f} mm, bottom {PLATE_STATIONS[0][1]:.2f} mm, "
+    f"flush outer Y={HEAD_BACK_Y:.3f} mm"
 )
 print(
     f"Free depth behind USBC_BACK_Y ({USBC_BACK_Y:.3f}) = {HATCH_SPLIT_Y - USBC_BACK_Y:.3f} mm; "
@@ -871,7 +934,7 @@ print(
 print(
     f"  boss seat Y={TC_SEAT_Y:.3f} mm ({TC_BOSS_H:.2f} mm pad), "
     f"USB-C center Y={TC_USBC_CY:.3f} mm, USB-C front Y={TC_USBC_FRONT_Y:.3f} mm, "
-    f"clear depth in front={TC_USBC_FRONT_Y - BAY_Y0:.3f} mm"
+    f"clear depth in front of Level 2={TC_USBC_FRONT_Y - BAT_Y1:.3f} mm"
 )
 print(
     f"  rails {TC_RAIL_T:.1f} mm thick x {TC_RAIL_H:.1f} mm tall; "
@@ -884,7 +947,7 @@ print(
 )
 print(
     f"  PCB back Y={HATCH_SPLIT_Y:.3f} mm (no boss), module front Y={HATCH_SPLIT_Y - BST_PCB_H:.3f} mm, "
-    f"clear depth in front={HATCH_SPLIT_Y - BST_PCB_H - BAY_Y0:.3f} mm"
+    f"clear depth in front of Level 2={HATCH_SPLIT_Y - BST_PCB_H - BAT_Y1:.3f} mm"
 )
 print(
     f"  ±Z end-stops {BST_WALL:.1f} mm thick x {BST_STOP_H:.1f} mm tall, "
