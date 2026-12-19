@@ -76,7 +76,7 @@ Modularer, einfarbig und komplett **ohne Stützstruktur** druckbarer Aufsteck-Ru
 
 ## Ohne 90°-Adapter (`build_cat_enclosure_no_adapter.py`)
 
-Dieselbe Katze in unveränderter Breite und Höhe, aber mit tieferem Rücken (`+Y`) und ausgehölten Wangen sowie Unterkörper für einen internen `803040`-LiPo (`40 × 30 mm`) plus Lade-/Boost-Elektronik (`~14 mm` hinter dem Board). Die linke Wange behält den schmalen USB-C-Schlitz für das Board-Kabel; rechts sitzt im Akkufach ein zweiter USB-C-Ladeausschnitt. Der Rückdeckel ist eine dünne, schrauben- und stiftlose Klebeplatte mit umlaufender Passlippe. Druckteile und STEP liegen in [`out_no_adapter/`](out_no_adapter/).
+Dieselbe Katze in unveränderter Breite und Höhe, aber mit tieferem Rücken (`+Y`) und ausgehölten Wangen sowie Unterkörper für einen internen `803040`-LiPo (`40 × 30 mm`) plus Lade-/Boost-Elektronik (`~14 mm` hinter dem Board). Die linke Wange behält den schmalen USB-C-Schlitz für das Board-Kabel; rechts sitzt im Akkufach ein zweiter USB-C-Ladeausschnitt. Der Rückdeckel ist eine dünne, schrauben- und stiftlose Klebeplatte mit umlaufender Passlippe und nimmt unten mittig den `SS12D00G3`-Schiebeschalter auf (innere Haltetasche, Schieber-Langloch, äußere Fingermulde). Druckteile und STEP liegen in [`out_no_adapter/`](out_no_adapter/).
 
 ---
 

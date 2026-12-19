@@ -3,7 +3,8 @@
 Same Luna-C6 cat as build_cat_enclosure.py, but the left cheek is a compact vertical
 pill slot for a straight USB-C cable (no Hama 90° adapter channel). The rear bay is
 hollowed and deepened for an internal 803040 LiPo plus charging electronics, with a
-thin glued pinless backplate and a right-side charge USB-C slot. Exports to
+thin glued pinless backplate, a right-side charge USB-C slot, and an SS12D00G3
+slide-switch pocket on the back cover. Exports to
 out_no_adapter/.
 
 Board-to-World orientation:
@@ -184,6 +185,20 @@ CHARGE_USBC_Y = 6.40
 CHARGE_USBC_Z = 30.50
 CHARGE_USBC_SLOT_Z = 12.2        # Pill length along Z
 CHARGE_USBC_SLOT_Y = 6.8         # Pill width along Y
+
+# SS12D00G3 mini vertical slide switch on the glued backplate (slide along X).
+SW_CX = 0.0
+SW_CZ = 19.0
+SW_RECESS_W = 14.5               # Outer finger recess X
+SW_RECESS_H = 8.5                # Outer finger recess Z
+SW_RECESS_DEPTH = 0.80
+SW_SLOT_W = 5.0                  # Actuator through-slot X (3.5 mm sweep + FDM clearance)
+SW_SLOT_H = 2.3                  # Actuator through-slot Z
+SW_POCKET_W = 9.0                # Inner body pocket X
+SW_POCKET_H = 4.3                # Inner body pocket Z
+SW_CRADLE_WALL = 1.2
+SW_CRADLE_DEPTH = 2.2
+SW_RECESS_FILLET_R = 0.30
 
 
 # ==============================================================================
@@ -511,10 +526,13 @@ def build_cat_ear_button() -> object:
 
 
 def build_cat_back_cover() -> object:
-    """Build the thin glue-on rear backplate with a hollow perimeter registration lip
-    and cooling slots. No screws and no PCB hold-down pins."""
+    """Build the thin glue-on rear backplate with a hollow perimeter registration lip,
+    cooling slots, and an SS12D00G3 slide-switch pocket / finger recess. No screws
+    and no PCB hold-down pins."""
     cover_gap = 0.30
     lip_inset = 0.35
+    cover_outer_y = HATCH_SPLIT_Y + COVER_THICKNESS
+    recess_floor_y = cover_outer_y - SW_RECESS_DEPTH
     with BuildPart() as cover_clean:
         # Thin hatch plate (Y = HATCH_SPLIT_Y .. HATCH_SPLIT_Y + COVER_THICKNESS)
         p_plate = Plane(origin=(0, HATCH_SPLIT_Y, HATCH_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
@@ -532,6 +550,19 @@ def build_cat_back_cover() -> object:
             RectangleRounded(lip_w - 2 * COVER_LIP_WALL, lip_h - 2 * COVER_LIP_WALL, 1.4, mode=Mode.SUBTRACT)
         extrude(amount=COVER_LIP_DEPTH + 0.10)
 
+        # Inner SS12D00G3 retention rim, open toward -Y so the body drops in from inside.
+        cradle_w = SW_POCKET_W + 2.0 * SW_CRADLE_WALL
+        cradle_h = SW_POCKET_H + 2.0 * SW_CRADLE_WALL
+        p_cradle = Plane(
+            origin=(SW_CX, HATCH_SPLIT_Y - SW_CRADLE_DEPTH, SW_CZ),
+            x_dir=(1, 0, 0),
+            z_dir=(0, 1, 0),
+        )
+        with BuildSketch(p_cradle):
+            Rectangle(cradle_w, cradle_h)
+            Rectangle(SW_POCKET_W, SW_POCKET_H, mode=Mode.SUBTRACT)
+        extrude(amount=SW_CRADLE_DEPTH + 0.05)
+
         # Subtle rear pill ventilation slots behind ESP32-C6 SoC
         with BuildPart(mode=Mode.SUBTRACT):
             for sz in (35.5, 39.0, 42.5):
@@ -540,7 +571,32 @@ def build_cat_back_cover() -> object:
                     SlotOverall(9.5, 1.80)
                 extrude(amount=COVER_THICKNESS + 1.2)
 
-    return cover_clean.part
+            # Outer finger recess on the +Y face, leaving 1.10 mm wall around the slot.
+            p_recess = Plane(origin=(SW_CX, recess_floor_y, SW_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+            with BuildSketch(p_recess):
+                SlotOverall(SW_RECESS_W, SW_RECESS_H)
+            extrude(amount=SW_RECESS_DEPTH + 0.20)
+
+            # Actuator through-slot through the remaining plate wall and recess floor.
+            p_slot = Plane(origin=(SW_CX, HATCH_SPLIT_Y - 0.30, SW_CZ), x_dir=(1, 0, 0), z_dir=(0, 1, 0))
+            with BuildSketch(p_slot):
+                SlotOverall(SW_SLOT_W, SW_SLOT_H)
+            extrude(amount=COVER_THICKNESS + 0.60)
+
+    cover = cover_clean.part
+    # Small outer-edge fillet on the finger recess; skip if the kernel cannot keep a manifold solid.
+    try:
+        recess_edges = [
+            e for e in cover.edges()
+            if abs(e.center().Y - cover_outer_y) < 0.05
+            and abs(e.center().X - SW_CX) <= SW_RECESS_W / 2.0 + 0.4
+            and abs(e.center().Z - SW_CZ) <= SW_RECESS_H / 2.0 + 0.4
+        ]
+        if recess_edges:
+            cover = fillet(recess_edges, radius=SW_RECESS_FILLET_R)
+    except Exception:
+        pass
+    return cover
 
 
 def build_fit_test_coupon(body):
@@ -671,6 +727,9 @@ def build_all(export_files: bool = True):
     ear_pressed_body_inter = (Pos(0, 0, -EAR_MAX_TRAVEL_MM) * ear_btn) & body
     ear_pressed_body_vol = sum(s.volume for s in ear_pressed_body_inter.solids()) if ear_pressed_body_inter else 0.0
     print(f"Ear-pressed vs Body overlap = {ear_pressed_body_vol:.6f} mm3")
+    cover_body_inter = back_cover & body
+    cover_body_vol = sum(s.volume for s in cover_body_inter.solids()) if cover_body_inter else 0.0
+    print(f"cat_back_cover vs cat_body_front overlap = {cover_body_vol:.6f} mm3")
     print(f"fit_test_coupon solid count = {len(list(coupon.solids()))}, z_shift = {coupon_z_shift:.3f}")
 
     body.label = "cat_body_front"
@@ -719,5 +778,24 @@ print(
 print(
     f"Right charge USB-C slot: +X wall, Y={CHARGE_USBC_Y:.2f} mm, Z={CHARGE_USBC_Z:.2f} mm, "
     f"pill {CHARGE_USBC_SLOT_Y:.1f} mm Y x {CHARGE_USBC_SLOT_Z:.1f} mm Z"
+)
+cover_outer_y = HATCH_SPLIT_Y + COVER_THICKNESS
+print(
+    f"SS12D00G3 switch center: X={SW_CX:.2f} mm, Z={SW_CZ:.2f} mm; "
+    f"slide along X, body length along X"
+)
+print(
+    f"  outer finger recess: {SW_RECESS_W:.1f} x {SW_RECESS_H:.1f} mm, "
+    f"{SW_RECESS_DEPTH:.2f} mm deep, floor Y={cover_outer_y - SW_RECESS_DEPTH:.3f} mm, "
+    f"outer face Y={cover_outer_y:.3f} mm"
+)
+print(
+    f"  actuator through-slot: {SW_SLOT_W:.1f} x {SW_SLOT_H:.1f} mm at "
+    f"(X={SW_CX:.2f}, Z={SW_CZ:.2f}), through Y={HATCH_SPLIT_Y:.3f}..{cover_outer_y - SW_RECESS_DEPTH:.3f} mm"
+)
+print(
+    f"  inner cradle: pocket {SW_POCKET_W:.1f} x {SW_POCKET_H:.1f} mm, "
+    f"wall {SW_CRADLE_WALL:.1f} mm, depth {SW_CRADLE_DEPTH:.1f} mm, "
+    f"Y={HATCH_SPLIT_Y - SW_CRADLE_DEPTH:.3f}..{HATCH_SPLIT_Y:.3f} mm"
 )
 result = assembly
