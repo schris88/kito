@@ -205,7 +205,7 @@ BAT_Y1 = BAY_Y0 + BAT_DEPTH      # 5.154 mm; Level 3 starts here
 
 # USB-C cheek port: nominal center tracks the connector in PCB space, then offset
 # rearward so a stiff cable cannot shove the board into the LCD (bright corner pressure).
-USBC_PORT_Y_SHIFT = 2.0          # +Y = toward back / away from screen cutout
+USBC_PORT_Y_SHIFT = -0.5         # -Y = toward the front; centers the real ESP32 USB-C in the slot
 
 # HW-373 / TP4056 USB-C charger, flat on the inner backplate, USB-C toward +X.
 TC_CZ = 37.20                    # Pocket Z = 28.40 .. 46.00; >= 6 mm above the switch cradle
@@ -548,9 +548,8 @@ def build_cat_body_front() -> object:
         extrude(amount=8.5)
 
         # USB-C Cheek Port (-X side): compact clean vertical pill slot (6.6 mm Y x 12.0 mm Z)
-        # Shifted +USBC_PORT_Y_SHIFT mm rearward vs connector center so cable pull/push
-        # cannot press the PCB into the LCD glass (fixes bright display corners).
-        usbc_cy = (EYE_Y - USBC_Z_BACK + EYE_Y - USBC_Z_FRONT) / 2.0 + USBC_PORT_Y_SHIFT  # -3.129 mm
+        # Shifted by USBC_PORT_Y_SHIFT so the real connector sits centered in the printed slot.
+        usbc_cy = (EYE_Y - USBC_Z_BACK + EYE_Y - USBC_Z_FRONT) / 2.0 + USBC_PORT_Y_SHIFT  # -5.629 mm
         usbc_cz = EYE_Z
         p_usbc = Plane(origin=(-18.5, usbc_cy, usbc_cz), x_dir=(0, 1, 0), z_dir=(-1, 0, 0))
         with BuildSketch(p_usbc):
