@@ -496,12 +496,14 @@ def build_cat_body_front() -> object:
         with Locations(Pos(pcb_pocket_cx, (PCB_FRONT_Y + pcb_pocket_y1) / 2.0, EYE_Z)):
             Box(pcb_pocket_w, pcb_pocket_y1 - PCB_FRONT_Y + 0.5, pcb_pocket_h)
 
-        # Captive ear flange pocket under head roof (hatch / lip now sit far rearward).
-        flange_bot_z = EYE_Z + PCB_X_HALF - 0.5  # 49.17 mm
+        # Captive ear flange pocket under the 4.00 mm roof, opened down to the
+        # battery ceiling and rearward into Level 3 so the ear can enter from the
+        # rear hatch. The old Y=+0.95 stop left a solid shelf above the LiPo bay.
+        flange_bot_z = BAT_CZ + BAT_H / 2.0      # 48.80 mm; battery pocket stays Z=18.20..48.80
         flange_top_z = EAR_FLANGE_CEIL_Z         # 53.50 mm
         flange_pocket_w = EAR_FLANGE_W + 0.80    # 16.80 mm (X = -20.55 .. -3.75 -> 0.40 mm clearance per side)
         flange_pocket_y0 = EAR_CY - EAR_FLANGE_D / 2.0 - 0.40  # -7.40 mm
-        flange_pocket_y1 = 0.95
+        flange_pocket_y1 = BAT_Y1 + 0.40         # 5.554 mm; joins the rear electronics bay
         with Locations(Pos(
             -EAR_X,
             (flange_pocket_y0 + flange_pocket_y1) / 2.0,
@@ -858,6 +860,53 @@ def build_all(export_files: bool = True):
     cover_body_vol = sum(s.volume for s in cover_body_inter.solids()) if cover_body_inter else 0.0
     print(f"cat_back_cover vs cat_body_front overlap = {cover_body_vol:.6f} mm3")
     print(f"fit_test_coupon solid count = {len(list(coupon.solids()))}, z_shift = {coupon_z_shift:.3f}")
+
+    # Left ear bore / flange insertion: probes plus a swept rear-hatch path.
+    def _overlap_mm3(a, b) -> float:
+        inter = a & b
+        if not inter:
+            return 0.0
+        return sum(s.volume for s in inter.solids())
+
+    def _solid_at(shape, x, y, z) -> bool:
+        probe = Pos(x, y, z) * Box(0.12, 0.12, 0.12)
+        return _overlap_mm3(shape, probe) > 1e-8
+
+    bore_rx = EAR_WIDTH_X / 2.0 + EAR_GAP_MM - 0.15
+    bore_ry = EAR_DEPTH_Y / 2.0 + EAR_GAP_MM - 0.15
+    bore_blocked = 0
+    bore_samples = 0
+    for ix in range(-5, 6):
+        for iy in range(-4, 5):
+            x = -EAR_X + ix * (bore_rx / 5.0)
+            y = EAR_CY + iy * (bore_ry / 4.0)
+            if (x + EAR_X) ** 2 / bore_rx ** 2 + (y - EAR_CY) ** 2 / bore_ry ** 2 > 1.0:
+                continue
+            for z in (49.20, 51.11, 53.20, 53.60, 55.50, 57.20):
+                bore_samples += 1
+                if _solid_at(body, x, y, z):
+                    bore_blocked += 1
+    print(f"Ear-bore probe blocked samples = {bore_blocked}/{bore_samples}")
+
+    insert_dz = -17.0  # Tip clears the Level 3 ceiling at Z=51.50
+    insert_fail = 0
+    insert_max = 0.0
+    for dy in (16.0, 14.0, 12.0, 10.0, 8.0, 6.0, 4.0, 2.0, 0.0):
+        ov = _overlap_mm3(Pos(0, dy, insert_dz) * ear_btn, body)
+        insert_max = max(insert_max, ov)
+        if ov > 1e-6:
+            insert_fail += 1
+    for dz in (-17.0, -14.0, -10.0, -6.0, -3.0, -1.0, 0.0, -EAR_MAX_TRAVEL_MM):
+        ov = _overlap_mm3(Pos(0, 0, dz) * ear_btn, body)
+        insert_max = max(insert_max, ov)
+        if ov > 1e-6:
+            insert_fail += 1
+    print(
+        f"Ear insertion sweep max overlap = {insert_max:.6f} mm3, "
+        f"failing poses = {insert_fail}"
+    )
+    if bore_blocked or insert_fail:
+        raise RuntimeError("Left ear bore / insertion path is obstructed")
 
     body.label = "cat_body_front"
     body.color = Color(0.84, 0.80, 0.88)
