@@ -14,7 +14,7 @@ Firmware, 3D-Druckteile und Verdrahtung liegen in diesem Repo. CAD-Quelle der Ak
 
 - **Animierte Augen + Nachtmodus:** 14 Anime-Katzenaugen (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup` plus 7 Belohnungsclips). Ab 20:00–07:00 schläft Kito mit gedimmtem Display; ein kurzer Klick weckt sie.
 - **Stundenplan:** Icon-Karten für Klasse 1b, nach 14:00 der Plan für morgen.
-- **Wetter:** Live-Szenen über Open-Meteo, passende RGB-LED (`GPIO8`).
+- **Wetter:** Vollflächige animierte Katzenaugen mit Wetter-Accessoires, Tageshöchstwert als kompakte Pille oben rechts, Live-Szenen über Open-Meteo, passende RGB-LED (`GPIO8`).
 - **10-Minuten-Lesespiel:** Langer Klick startet 123 deutsche Silbenwörter mit Silbenbögen. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
 - **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz = Augen → Stundenplan → Wetter. Lang (≥ 700 ms) = Lesespiel an/aus.
 - **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Werte liegen danach im NVS.
