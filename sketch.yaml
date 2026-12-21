@@ -1,0 +1,5 @@
+# arduino-cli uses this FQBN when --fqbn is omitted.
+# Arduino IDE ignores this file; choose the same options under Tools.
+# PartitionScheme=custom reports a 16 MB size limit; pass
+# --build-property upload.maximum_size=7340032 so the check uses app0 (7 MB).
+default_fqbn: esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=custom
