@@ -4,8 +4,9 @@ Same Luna-C6 cat as build_cat_enclosure.py, but the left cheek is a compact vert
 pill slot for a straight USB-C cable (no Hama 90° adapter channel). The rear bay is
 deepened for an internal 803040 LiPo plus charging electronics, with thick cheeks,
 a snug battery pocket, a tapered flush backplate, a right-side charge USB-C slot,
-an SS12D00G3 slide-switch pocket, a TP4056 charge-module cradle, and an
-Eltichorix boost-module cradle on the back cover. Exports to
+an SS12D00G3 slide-switch pocket, a TP4056 charge-module cradle, an
+Eltichorix boost-module cradle on the back cover, and a removable
+left-cheek USB-C dust plug with a pull handle. Exports to
 out_no_adapter/.
 
 Board-to-World orientation:
@@ -39,6 +40,7 @@ from build123d import (
     SlotOverall,
     Sphere,
     Spline,
+    chamfer,
     export_step,
     export_stl,
     extrude,
@@ -206,6 +208,22 @@ BAT_Y1 = BAY_Y0 + BAT_DEPTH      # 5.154 mm; Level 3 starts here
 # USB-C cheek port: nominal center tracks the connector in PCB space, then offset
 # rearward so a stiff cable cannot shove the board into the LCD (bright corner pressure).
 USBC_PORT_Y_SHIFT = 0.75         # midpoint of +2.0 and -0.5; slot center usbc_cy = -4.379 mm
+USBC_SLOT_Y = 6.60               # Vertical pill width
+USBC_SLOT_Z = 12.00              # Vertical pill length
+USBC_CHEEK_OUTER_X = -HEAD_W / 2.0  # -27.000 mm flat left cheek at the slot
+USBC_SHELL_OUTER_X = USBC_Y_MIN     # -20.407 mm design datum; STEP shell measures -20.401 mm
+
+# Removable left-cheek USB-C dust plug. Stem is a snug FDM fit in the 6.6 x 12.0 mm slot.
+USBC_COVER_CLEAR_MM = 0.15       # Radial clearance per side
+USBC_COVER_CHAMFER_MM = 0.40     # Lead-in on the inner stem tip
+USBC_COVER_PCB_CLEAR_MM = 0.80   # Gap from stem nose to the USB-C shell datum
+USBC_COVER_FLANGE_T = 1.10       # Outer lip thickness
+USBC_COVER_FLANGE_OVERLAP = 1.10 # Radial overlap beyond the slot
+USBC_COVER_HANDLE_PROJ = 5.50    # Outward pull-tab projection past the flange
+USBC_COVER_HANDLE_TIP_Y = 6.40
+USBC_COVER_HANDLE_TIP_Z = 8.00
+USBC_COVER_LIP_H = 0.70          # Grip lip height at the outer handle end
+USBC_COVER_LIP_GROW = 0.45       # Grip lip radial growth for a fingernail catch
 
 # HW-373 / TP4056 USB-C charger, flat on the inner backplate, USB-C toward +X.
 TC_CZ = 37.20                    # Pocket Z = 28.40 .. 46.00; >= 6 mm above the switch cradle
@@ -575,6 +593,90 @@ def build_cat_body_front() -> object:
     return solid - cutters.part
 
 
+def usbc_slot_center() -> tuple[float, float]:
+    """World Y/Z center of the left ESP32 USB-C cheek slot."""
+    usbc_cy = (EYE_Y - USBC_Z_BACK + EYE_Y - USBC_Z_FRONT) / 2.0 + USBC_PORT_Y_SHIFT
+    return usbc_cy, EYE_Z
+
+
+def _usbc_cover_plane(x: float, usbc_cy: float, usbc_cz: float) -> Plane:
+    """YZ sketch plane on the left cheek; local +X is world +Y, normal points -X."""
+    return Plane(origin=(x, usbc_cy, usbc_cz), x_dir=(0, 1, 0), z_dir=(-1, 0, 0))
+
+
+def build_cat_usbc_cover() -> object:
+    """Removable snug plug for the left ESP32 USB-C cheek slot.
+
+    Seated coordinates: stem enters +X through the cheek, flange sits flush on the
+    flat outer face at X = -27.000 mm, and the pull handle projects further -X.
+    The +Y nose is relieved to the battery-pocket wall so the plug cannot reach
+    the LiPo; the remaining nose keeps 0.80 mm from the USB-C shell datum.
+    """
+    usbc_cy, usbc_cz = usbc_slot_center()
+    stem_y = USBC_SLOT_Y - 2.0 * USBC_COVER_CLEAR_MM
+    stem_z = USBC_SLOT_Z - 2.0 * USBC_COVER_CLEAR_MM
+    stem_tip_x = USBC_SHELL_OUTER_X - USBC_COVER_PCB_CLEAR_MM
+    flange_y = USBC_SLOT_Y + 2.0 * USBC_COVER_FLANGE_OVERLAP
+    flange_z = USBC_SLOT_Z + 2.0 * USBC_COVER_FLANGE_OVERLAP
+    flange_outer_x = USBC_CHEEK_OUTER_X - USBC_COVER_FLANGE_T
+    handle_tip_x = flange_outer_x - USBC_COVER_HANDLE_PROJ
+    lip_base_x = handle_tip_x + USBC_COVER_LIP_H
+
+    with BuildPart() as cover:
+        with BuildSketch(_usbc_cover_plane(stem_tip_x, usbc_cy, usbc_cz)):
+            with Locations(Rot(0, 0, 90)):
+                SlotOverall(stem_z, stem_y)
+        extrude(amount=stem_tip_x - USBC_CHEEK_OUTER_X)
+
+        with BuildSketch(_usbc_cover_plane(USBC_CHEEK_OUTER_X, usbc_cy, usbc_cz)):
+            with Locations(Rot(0, 0, 90)):
+                SlotOverall(flange_z, flange_y)
+        extrude(amount=USBC_COVER_FLANGE_T)
+
+        # Support-free taper: wide at the flange, narrower at the pinch end.
+        with BuildSketch(_usbc_cover_plane(flange_outer_x, usbc_cy, usbc_cz)):
+            with Locations(Rot(0, 0, 90)):
+                SlotOverall(flange_z, flange_y)
+        with BuildSketch(_usbc_cover_plane(lip_base_x, usbc_cy, usbc_cz)):
+            RectangleRounded(USBC_COVER_HANDLE_TIP_Y, USBC_COVER_HANDLE_TIP_Z, 1.60)
+        loft()
+
+        # Slightly larger outer lip so a fingernail can catch the plug.
+        with BuildSketch(_usbc_cover_plane(lip_base_x, usbc_cy, usbc_cz)):
+            RectangleRounded(USBC_COVER_HANDLE_TIP_Y, USBC_COVER_HANDLE_TIP_Z, 1.60)
+        with BuildSketch(_usbc_cover_plane(handle_tip_x, usbc_cy, usbc_cz)):
+            RectangleRounded(
+                USBC_COVER_HANDLE_TIP_Y + 2.0 * USBC_COVER_LIP_GROW,
+                USBC_COVER_HANDLE_TIP_Z + 2.0 * USBC_COVER_LIP_GROW,
+                1.80,
+            )
+        loft()
+
+    part = cover.part
+    tip_edges = [
+        edge for edge in part.edges()
+        if abs(edge.bounding_box().min.X - stem_tip_x) < 0.05
+        and abs(edge.bounding_box().max.X - stem_tip_x) < 0.05
+    ]
+    if tip_edges:
+        part = chamfer(tip_edges, USBC_COVER_CHAMFER_MM)
+
+    # Keep the +Y nose flush with the battery-pocket wall (X = -21.80 mm).
+    battery_wall_x = -BAT_W / 2.0
+    relief_y0 = BAY_Y0 - 0.05
+    relief_y1 = usbc_cy + stem_y / 2.0 + 0.50
+    relief = Pos(
+        (stem_tip_x + battery_wall_x) / 2.0,
+        (relief_y0 + relief_y1) / 2.0,
+        usbc_cz,
+    ) * Box(
+        abs(battery_wall_x - stem_tip_x) + 0.02,
+        relief_y1 - relief_y0,
+        stem_z + 2.0,
+    )
+    return part - relief
+
+
 def build_cat_ear_button() -> object:
     """Build the inside-inserted captive Left Cat Ear button:
     - 100% solid, closed, smooth rounded cat ear matching the right ear.
@@ -762,6 +864,11 @@ def orient_for_print(part, mode: str):
         p = Rot(-90, 0, 0) * part
         bb = p.bounding_box()
         return Pos(-bb.center().X, -bb.center().Y, -bb.min.Z) * p
+    if mode == "usbc_cover_handle_down":
+        # Handle outer face on the bed, stem pointing up: taper widens upward, no supports.
+        p = Rot(0, -90, 0) * part
+        bb = p.bounding_box()
+        return Pos(-bb.center().X, -bb.center().Y, -bb.min.Z) * p
     return part
 
 
@@ -802,6 +909,7 @@ def build_all(export_files: bool = True):
     body = build_cat_body_front()
     ear_btn = build_cat_ear_button()
     back_cover = build_cat_back_cover()
+    usbc_cover = build_cat_usbc_cover()
     coupon, coupon_z_shift = build_fit_test_coupon(body)
     pcb_ref = build_lightweight_pcb_ref()
 
@@ -809,11 +917,13 @@ def build_all(export_files: bool = True):
         export_step(body, str(OUT_DIR / "cat_body_front.step"))
         export_step(ear_btn, str(OUT_DIR / "cat_ear_button.step"))
         export_step(back_cover, str(OUT_DIR / "cat_back_cover.step"))
+        export_step(usbc_cover, str(OUT_DIR / "cat_usbc_cover.step"))
 
         stl_specs = [
             ("cat_body_front.stl", orient_for_print(body, "upright"), 0.01, 0.10),
             ("cat_ear_button.stl", orient_for_print(ear_btn, "ear_upright"), 0.01, 0.10),
             ("cat_back_cover.stl", orient_for_print(back_cover, "cover_flat"), 0.01, 0.10),
+            ("cat_usbc_cover.stl", orient_for_print(usbc_cover, "usbc_cover_handle_down"), 0.01, 0.10),
             ("fit_test_coupon.stl", coupon, 0.01, 0.10),
         ]
         for fname, part_obj, tol, ang_tol in stl_specs:
@@ -836,6 +946,7 @@ def build_all(export_files: bool = True):
         ("cat_body_front", body),
         ("cat_ear_button", ear_btn),
         ("cat_back_cover", back_cover),
+        ("cat_usbc_cover", usbc_cover),
         ("fit_test_coupon", coupon_world),
     ]:
         pbb = part_obj.bounding_box()
@@ -859,6 +970,39 @@ def build_all(export_files: bool = True):
     cover_body_inter = back_cover & body
     cover_body_vol = sum(s.volume for s in cover_body_inter.solids()) if cover_body_inter else 0.0
     print(f"cat_back_cover vs cat_body_front overlap = {cover_body_vol:.6f} mm3")
+    usbc_cover_body_inter = usbc_cover & body
+    usbc_cover_body_vol = sum(s.volume for s in usbc_cover_body_inter.solids()) if usbc_cover_body_inter else 0.0
+    print(f"cat_usbc_cover vs cat_body_front overlap = {usbc_cover_body_vol:.6f} mm3")
+    usbc_bb = usbc_cover.bounding_box()
+    usbc_shell_clear = None
+    for solid in pcb_solids:
+        sbb = solid.bounding_box()
+        if sbb.min.X > -18.0:
+            continue
+        dist = usbc_cover.distance_to(solid)
+        if usbc_shell_clear is None or dist < usbc_shell_clear:
+            usbc_shell_clear = dist
+    usbc_cy, usbc_cz = usbc_slot_center()
+    stem_y = USBC_SLOT_Y - 2.0 * USBC_COVER_CLEAR_MM
+    stem_z = USBC_SLOT_Z - 2.0 * USBC_COVER_CLEAR_MM
+    stem_tip_x = USBC_SHELL_OUTER_X - USBC_COVER_PCB_CLEAR_MM
+    print(
+        f"cat_usbc_cover seated bbox X={usbc_bb.min.X:.3f}..{usbc_bb.max.X:.3f} "
+        f"Y={usbc_bb.min.Y:.3f}..{usbc_bb.max.Y:.3f} Z={usbc_bb.min.Z:.3f}..{usbc_bb.max.Z:.3f}"
+    )
+    print(
+        f"cat_usbc_cover stem {stem_y:.2f} x {stem_z:.2f} mm pill, "
+        f"clearance {USBC_COVER_CLEAR_MM:.2f} mm/side, tip X={stem_tip_x:.3f} mm, "
+        f"cheek X={USBC_CHEEK_OUTER_X:.3f} mm, slot center Y={usbc_cy:.3f} Z={usbc_cz:.2f}"
+    )
+    print(
+        f"cat_usbc_cover flange {USBC_SLOT_Y + 2.0 * USBC_COVER_FLANGE_OVERLAP:.2f} x "
+        f"{USBC_SLOT_Z + 2.0 * USBC_COVER_FLANGE_OVERLAP:.2f} x {USBC_COVER_FLANGE_T:.2f} mm, "
+        f"handle projection {USBC_COVER_HANDLE_PROJ:.2f} mm, "
+        f"USB-C shell clearance {usbc_shell_clear:.3f} mm"
+    )
+    if usbc_cover_body_vol > 1e-6:
+        raise RuntimeError("cat_usbc_cover overlaps cat_body_front in the seated position")
     print(f"fit_test_coupon solid count = {len(list(coupon.solids()))}, z_shift = {coupon_z_shift:.3f}")
 
     # Left ear bore / flange insertion: probes plus a swept rear-hatch path.
@@ -914,21 +1058,23 @@ def build_all(export_files: bool = True):
     ear_btn.color = Color(0.75, 0.65, 0.86)
     back_cover.label = "cat_back_cover"
     back_cover.color = Color(0.78, 0.74, 0.83)
+    usbc_cover.label = "cat_usbc_cover"
+    usbc_cover.color = Color(0.55, 0.72, 0.78)
     pcb_ref.label = "waveshare_esp32_c6_lcd_147"
     pcb_ref.color = Color(0.18, 0.22, 0.26)
 
     assembly = Compound(
         label="luna_c6_cat_assembly",
-        children=[body, ear_btn, back_cover, pcb_ref],
+        children=[body, ear_btn, back_cover, usbc_cover, pcb_ref],
     )
 
     if export_files:
         export_step(assembly, str(OUT_DIR / "cat_enclosure_assembly.step"))
 
-    return assembly, body, ear_btn, back_cover, pcb_ref, pcb_world, coupon
+    return assembly, body, ear_btn, back_cover, usbc_cover, pcb_ref, pcb_world, coupon
 
 
-assembly, body, ear_btn, back_cover, pcb_ref, pcb_world, coupon = build_all(export_files=True)
+assembly, body, ear_btn, back_cover, usbc_cover, pcb_ref, pcb_world, coupon = build_all(export_files=True)
 print("BOOT world target:", (round(BOOT_W_X, 3), round(BOOT_W_Y, 3), round(BOOT_W_Z_TIP, 3)))
 print("RST  world target:", (round(RST_W_X, 3), round(RST_W_Y, 3), round(RST_W_Z_TIP, 3)))
 print("Ear plunger tip Z:", round(BOOT_W_Z_TIP + BOOT_REST_GAP_MM, 3), "max pressed Z:", round(BOOT_W_Z_TIP - BOOT_ACTUATION_STROKE_MM, 3))
@@ -937,6 +1083,7 @@ cover_bb = back_cover.bounding_box()
 print("Body bbox:", body_bb)
 print("Ear bbox:", ear_btn.bounding_box())
 print("Cover bbox:", cover_bb)
+print("USB-C cover bbox:", usbc_cover.bounding_box())
 print("PCB bbox:", pcb_world.bounding_box())
 outer_x = body_bb.max.X - body_bb.min.X
 outer_y = max(body_bb.max.Y, cover_bb.max.Y) - body_bb.min.Y
