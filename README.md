@@ -1,6 +1,6 @@
 # Kito
 
-**Kito** ist eine kleine Lernkatze für Kinder: animierte Augen, Stundenplan, Wetter und ein deutsches Silben-Lesespiel auf einem **Waveshare ESP32-C6-LCD-1.47**. Die aktuelle Showcase-Version ist **100 % kabellos** — LiPo, Laden und 5-V-Versorgung sitzen im Katzengehäuse.
+**Kito** ist eine kleine Lernkatze für Kinder: animierte Augen, Stundenplan, Wetter, ein deutsches Silben-Lesespiel und ein Mathespiel auf einem **Waveshare ESP32-C6-LCD-1.47**. Die aktuelle Showcase-Version ist **100 % kabellos** — LiPo, Laden und 5-V-Versorgung sitzen im Katzengehäuse.
 
 Firmware, 3D-Druckteile und Verdrahtung liegen in diesem Repo. CAD-Quelle der Akku-Katze: [`enclosure/build_cat_enclosure_no_adapter.py`](enclosure/build_cat_enclosure_no_adapter.py) (`build123d`).
 
@@ -15,8 +15,9 @@ Firmware, 3D-Druckteile und Verdrahtung liegen in diesem Repo. CAD-Quelle der Ak
 - **Animierte Augen + Nachtmodus:** 14 Anime-Katzenaugen (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup` plus 7 Belohnungsclips). Ab 20:00–07:00 schläft Kito mit gedimmtem Display; ein kurzer Klick weckt sie.
 - **Stundenplan:** Icon-Karten für Klasse 1b, nach 14:00 der Plan für morgen.
 - **Wetter:** Vollflächige animierte Katzenaugen mit Wetter-Accessoires, Tageshöchstwert als kompakte Pille oben rechts, Live-Szenen über Open-Meteo, passende RGB-LED (`GPIO8`).
-- **10-Minuten-Lesespiel:** Langer Klick startet 123 deutsche Silbenwörter mit Silbenbögen. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
-- **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz = Augen → Stundenplan → Wetter. Lang (≥ 700 ms) = Lesespiel an/aus.
+- **10-Minuten-Lesespiel:** 123 deutsche Silbenwörter mit Silbenbögen. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
+- **Mathespiel:** Aufgaben aus [`mathe.h`](mathe.h) (Operatoren, Zahlenraum, ohne Null, Zehnerübergang). Kurzer Klick zeigt die Lösung, der nächste kurze Klick holt die nächste Aufgabe. Belohnung und 10-Minuten-Balken wie im Lesespiel.
+- **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz = Augen → Stundenplan → Wetter. Lang (≥ 700 ms) öffnet die Spielauswahl. Dort: Kurz = Lesen, Lang = Mathe. Langer Klick im Spiel beendet es.
 - **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Werte liegen danach im NVS.
 - **WLAN-Abschaltung:** Sobald Uhrzeit/Datum (NTP) und das Open-Meteo-Wetter geladen sind, schaltet Kito das WLAN automatisch ab (`WIFI_OFF`), um Akku zu sparen. Zeit und Wetter bleiben bis zum nächsten Neustart erhalten.
 - **Kabellose Akku-Version:** `803040`-LiPo, USB-C-Laden rechts, Schiebeschalter hinten, 5-V-Boost auf das ESP32-`5V`-Pad.
@@ -149,4 +150,4 @@ Nach dem ersten Flash zeigt das Display `1. verbinde dich mit Kito-Setup` und de
 
 - Arduino-Core `esp32:esp32`
 - `GFX Library for Arduino`, `AnimatedGIF`, `ArduinoJson`
-- Fonts unter [`fonts/`](fonts/), Augen unter `cat_eyes.h`, Wörter unter `woerter.h`
+- Fonts unter [`fonts/`](fonts/), Augen unter `cat_eyes.h`, Wörter unter `woerter.h`, Mathe unter `mathe.h`

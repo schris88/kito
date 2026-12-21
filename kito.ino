@@ -1,12 +1,14 @@
 /*
-  ESP32-C6 Kito – Augen, Stundenplan, Wetter, Lesespiel
+  ESP32-C6 Kito – Augen, Stundenplan, Wetter, Lesespiel, Mathespiel
   Board: Waveshare ESP32-C6-LCD-1.47 (Rotation 3 = 180° fuer Katzengehaeuse)
 
   Standard: Kito-Augen (blinzeln, umschauen), nachts schlafende Augen
   BOOT-Taste (kurz): Augen -> Stundenplan -> Wetter -> Augen (30 s Timeout)
-  BOOT-Taste (lang >= 700 ms): Lesespiel starten / beenden (kurz: naechstes Wort, 180 s / 3 Min. Timeout)
-  Lesemodus: schmaler Balken oben, volle Breite, fuellt sich in 10 Minuten. Cheer-Animation darf ihn ueberdecken.
-  Stundenplan Klasse 1b (ab 14 Uhr der von morgen), Wortschatz in woerter.h.
+  BOOT-Taste (lang >= 700 ms): Spielauswahl. Dort kurz = Lesespiel, lang = Mathespiel.
+  Lesespiel: kurz = naechstes Wort. Mathespiel: 1. kurz = Loesung, 2. kurz = naechste Aufgabe.
+  Langer Klick im Spiel beendet es. 180 s / 3 Min. Timeout. Auswahl: 15 s Timeout.
+  Spielmodus: schmaler Balken oben, volle Breite, fuellt sich in 10 Minuten. Cheer-Animation darf ihn ueberdecken.
+  Stundenplan Klasse 1b (ab 14 Uhr der von morgen), Wortschatz in woerter.h, Mathe in mathe.h.
   WLAN: fresh flash -> Setup-Portal. Display: 1. WLAN Kito-Setup  2. QR auf http://192.168.4.1
         (SSID+Passwort, gespeichert in NVS, beim naechsten Start wiederverwendet).
         Nach NTP-Zeit und Open-Meteo-Wetter: WIFI_OFF bis zum naechsten Neustart (Akku).
@@ -26,13 +28,16 @@
 #include "cat_eyes.h"   // Kito Anime-Augen-Animationen (Nano Banana + build_cat_eyes.py)
 #include "weather_sprites.h"
 #include "woerter.h"
+#include "mathe.h"
 #include "setup_qr.h"
 #include "fonts/FreeSansBold12pt7b.h"
+#include "fonts/FreeSansBold24pt7b.h"
 #include "fonts/WeatherTempFont.h"
 #include "fonts/ReadingFont116.h"
 #include "fonts/ReadingFont98.h"
 #include "fonts/ReadingFont84.h"
 #include "fonts/ReadingFont70.h"
+#include "fonts/MathFont.h"
 
 // ================== EINSTELLUNGEN ==================
 struct Netz { const char* name; const char* passwort; };
@@ -58,7 +63,7 @@ const float ORT_LAT  = 48.919820;
 const float ORT_LON  = 9.114780;
 
 enum Fach { LEER, SPORT, DEUTSCH, MUSIK, MATHE, KUNST, SACHKUNDE, RELIGION, ESSEN };
-enum Seite { AUGEN, PLAN, WETTER, LESESPIEL };
+enum Seite { AUGEN, PLAN, WETTER, LESESPIEL, MATHESPIEL, SPIEL_AUSWAHL };
 enum WetterTyp {
   WX_SONNIG, WX_HEITER, WX_BEWOELKT, WX_NEBEL,
   WX_REGEN, WX_SCHNEE, WX_FROST, WX_GEWITTER, WX_NACHT
@@ -119,7 +124,10 @@ const unsigned long DEBOUNCE_MS        = 40;
 const unsigned long LONG_PRESS_MS      = 700;
 const unsigned long PLAN_TIMEOUT_MS    = 30000;
 const unsigned long WOERTER_TIMEOUT_MS = 180000;
+const unsigned long AUSWAHL_TIMEOUT_MS = 15000;
 const unsigned long LESE_ZIEL_MS       = 10UL * 60UL * 1000UL;
+const int           MATHE_GAP          = 6;
+const int           MATHE_MAX_W        = 308;
 const int           LESE_BALKEN_H      = 4;
 const unsigned long NACHT_WACH_MS      = 60000;
 
@@ -556,6 +564,7 @@ int letztesWort = -1;
 uint32_t rngState = 0;
 
 int woerterGelesen = 0;
+int matheGeloest = 0;
 bool regenbogenAktiv = false;
 unsigned long regenbogenStart = 0;
 int regenbogenLetzterZustand = -1;
@@ -564,7 +573,8 @@ void starteRegenbogen() {
   regenbogenAktiv = true;
   regenbogenStart = millis();
   regenbogenLetzterZustand = -1;
-  Serial.printf("Regenbogen-Belohnung nach %d Woertern!\n", woerterGelesen);
+  Serial.printf("Regenbogen-Belohnung nach %d Aufgaben!\n",
+                seite == MATHESPIEL ? matheGeloest : woerterGelesen);
 }
 
 void stoppeRegenbogen() {
@@ -737,6 +747,200 @@ void zeichneWort() {
 
   gfx->setFont(NULL);
   zeichneLeseBalken(millis());
+}
+
+// ---------- Mathespiel ----------
+MatheAufgabe matheDeck[MATHE_DECK_MAX];
+int matheDeckLen = 0;
+int mathePos = 0;
+MatheAufgabe aktuelleMathe = {1, 1, MATHE_OP_PLUS, 2};
+MatheAufgabe letzteMathe = {0, 0, 255, 0};
+bool hatLetzteMathe = false;
+bool matheAufgedeckt = false;
+
+void matheNeuesDeck() {
+  matheDeckLen = matheBaueDeck(matheDeck, MATHE_DECK_MAX);
+  matheMischeDeck(matheDeck, matheDeckLen);
+  matheVermeideSpiegel(matheDeck, matheDeckLen, 0, hatLetzteMathe ? &letzteMathe : nullptr);
+  mathePos = 0;
+}
+
+void naechsteMatheAufgabe() {
+  if (matheDeckLen <= 0 || mathePos >= matheDeckLen) matheNeuesDeck();
+  aktuelleMathe = matheDeck[mathePos++];
+  letzteMathe = aktuelleMathe;
+  hatLetzteMathe = true;
+  matheAufgedeckt = false;
+  Serial.printf("Mathe (%d/%d): %u %c %u = %u\n",
+                mathePos, matheDeckLen,
+                aktuelleMathe.a,
+                aktuelleMathe.op == MATHE_OP_PLUS ? '+' :
+                aktuelleMathe.op == MATHE_OP_MINUS ? '-' :
+                aktuelleMathe.op == MATHE_OP_MAL ? '*' : ':',
+                aktuelleMathe.b, aktuelleMathe.ergebnis);
+}
+
+int mathGlyphAdvance(const GFXfont* f, char ch) {
+  uint8_t c = (uint8_t)ch;
+  if (c < f->first || c > f->last) return 0;
+  return f->glyph[c - f->first].xAdvance;
+}
+
+int mathZahlAdvance(const GFXfont* f, uint8_t n) {
+  char buf[4];
+  snprintf(buf, sizeof(buf), "%u", n);
+  return fontTextAdvance(f, buf);
+}
+
+char matheOpChar(uint8_t op) {
+  if (op == MATHE_OP_MINUS) return '-';
+  if (op == MATHE_OP_GETEILT) return ':';
+  return '+';
+}
+
+int matheGleichungBreite(const GFXfont* f, const MatheAufgabe &t, bool geloest) {
+  int opW = (t.op == MATHE_OP_MAL) ? mathGlyphAdvance(f, '+') : mathGlyphAdvance(f, matheOpChar(t.op));
+  char rhs[4];
+  if (geloest) snprintf(rhs, sizeof(rhs), "%u", t.ergebnis);
+  else         snprintf(rhs, sizeof(rhs), "?");
+  return mathZahlAdvance(f, t.a) + MATHE_GAP + opW + MATHE_GAP
+       + mathZahlAdvance(f, t.b) + MATHE_GAP + mathGlyphAdvance(f, '=')
+       + MATHE_GAP + fontTextAdvance(f, rhs);
+}
+
+void zeichneMathZahl(const GFXfont* f, int &x, int baseY, uint8_t n, uint16_t col) {
+  char buf[4];
+  snprintf(buf, sizeof(buf), "%u", n);
+  gfx->setTextColor(col);
+  gfx->setCursor(x, baseY);
+  gfx->print(buf);
+  x += fontTextAdvance(f, buf);
+}
+
+void zeichneMathe() {
+  gfx->fillScreen(SCHWARZ);
+
+  const GFXfont* font = &MathFont;
+  int capH = MATH_CAP_H;
+  int totalW = matheGleichungBreite(font, aktuelleMathe, matheAufgedeckt);
+  if (totalW > MATHE_MAX_W) {
+    font = &FreeSansBold24pt7b;
+    capH = 35;
+    totalW = matheGleichungBreite(font, aktuelleMathe, matheAufgedeckt);
+  }
+
+  int baseY = (172 + capH) / 2;
+  int x = max(4, (320 - totalW) / 2);
+
+  uint16_t cA  = matheAufgedeckt ? rgb(70, 220, 120) : rgb(80, 185, 255);
+  uint16_t cOp = matheAufgedeckt ? rgb(70, 220, 120) : rgb(255, 214, 90);
+  uint16_t cB  = matheAufgedeckt ? rgb(70, 220, 120) : rgb(255, 120, 110);
+  uint16_t cEq = matheAufgedeckt ? rgb(70, 220, 120) : rgb(190, 190, 200);
+  uint16_t cR  = matheAufgedeckt ? rgb(70, 220, 120) : rgb(130, 130, 140);
+
+  gfx->setFont(font);
+  gfx->setTextSize(1);
+  zeichneMathZahl(font, x, baseY, aktuelleMathe.a, cA);
+  x += MATHE_GAP;
+
+  int opW = (aktuelleMathe.op == MATHE_OP_MAL) ? mathGlyphAdvance(font, '+')
+                                               : mathGlyphAdvance(font, matheOpChar(aktuelleMathe.op));
+  if (aktuelleMathe.op == MATHE_OP_MAL) {
+    int r = max(3, capH / 12);
+    gfx->fillCircle(x + opW / 2, baseY - capH / 2, r, cOp);
+  } else {
+    gfx->setTextColor(cOp);
+    gfx->setCursor(x, baseY);
+    gfx->print(matheOpChar(aktuelleMathe.op));
+  }
+  x += opW + MATHE_GAP;
+
+  zeichneMathZahl(font, x, baseY, aktuelleMathe.b, cB);
+  x += MATHE_GAP;
+
+  gfx->setTextColor(cEq);
+  gfx->setCursor(x, baseY);
+  gfx->print("=");
+  x += mathGlyphAdvance(font, '=') + MATHE_GAP;
+
+  if (matheAufgedeckt) {
+    zeichneMathZahl(font, x, baseY, aktuelleMathe.ergebnis, cR);
+  } else {
+    gfx->setTextColor(cR);
+    gfx->setCursor(x, baseY);
+    gfx->print("?");
+  }
+
+  gfx->setFont(NULL);
+  zeichneLeseBalken(millis());
+}
+
+void zeichnePille(int cx, int cy, const char* text, uint16_t bg, uint16_t fg) {
+  gfx->setFont(&FreeSansBold12pt7b);
+  gfx->setTextSize(1);
+  int16_t x1, y1;
+  uint16_t w, h;
+  gfx->getTextBounds(text, 0, 0, &x1, &y1, &w, &h);
+  int pw = (int)w + 16;
+  int ph = 18;
+  gfx->fillRoundRect(cx - pw / 2, cy - ph / 2, pw, ph, 8, bg);
+  gfx->setTextColor(fg);
+  gfx->setCursor(cx - (int)w / 2 - x1, cy - (int)h / 2 - y1);
+  gfx->print(text);
+  gfx->setFont(NULL);
+}
+
+void zeichneSpielKarte(int x, int y, int w, int h, uint16_t accent, uint16_t fill) {
+  gfx->fillRoundRect(x, y, w, h, 14, fill);
+  gfx->drawRoundRect(x, y, w, h, 14, accent);
+  gfx->drawRoundRect(x + 1, y + 1, w - 2, h - 2, 13, accent);
+}
+
+void zeichneSpielAuswahl() {
+  gfx->fillScreen(SCHWARZ);
+
+  const int cardW = 142;
+  const int cardH = 148;
+  const int cardY = 12;
+  const int leftX = 12;
+  const int rightX = 166;
+
+  uint16_t blau = rgb(45, 150, 245);
+  uint16_t orange = rgb(245, 145, 25);
+  uint16_t gruen = rgb(70, 210, 110);
+
+  zeichneSpielKarte(leftX, cardY, cardW, cardH, blau, rgb(16, 28, 48));
+  zeichneSpielKarte(rightX, cardY, cardW, cardH, orange, rgb(42, 28, 12));
+
+  iconBuch(leftX + cardW / 2, cardY + 40);
+  gfx->setFont(&FreeSansBold12pt7b);
+  gfx->setTextSize(1);
+  gfx->setTextColor(rgb(170, 215, 255));
+  {
+    int16_t ax, ay;
+    uint16_t aw, ah;
+    gfx->getTextBounds("ABC", 0, 0, &ax, &ay, &aw, &ah);
+    gfx->setCursor(leftX + (cardW - (int)aw) / 2 - ax, cardY + 78);
+    gfx->print("ABC");
+  }
+
+  iconMathe(rightX + cardW / 2, cardY + 48);
+
+  gfx->setFont(&FreeSansBold12pt7b);
+  gfx->setTextSize(1);
+  gfx->setTextColor(WEISS);
+  int16_t x1, y1;
+  uint16_t tw, th;
+  gfx->getTextBounds("Lesen", 0, 0, &x1, &y1, &tw, &th);
+  gfx->setCursor(leftX + (cardW - (int)tw) / 2 - x1, cardY + 108);
+  gfx->print("Lesen");
+  gfx->getTextBounds("Mathe", 0, 0, &x1, &y1, &tw, &th);
+  gfx->setCursor(rightX + (cardW - (int)tw) / 2 - x1, cardY + 108);
+  gfx->print("Mathe");
+  gfx->setFont(NULL);
+
+  zeichnePille(leftX + cardW / 2, cardY + cardH - 18, "kurz", blau, WEISS);
+  zeichnePille(rightX + cardW / 2, cardY + cardH - 18, "lang", gruen, rgb(12, 28, 16));
 }
 
 // ---------- Seiten ----------
@@ -1341,7 +1545,8 @@ void serialTick(unsigned long jetzt) {
 }
 
 void seiteWechseln(int s) {
-  bool warLesenMitWort = (seite == LESESPIEL && woerterGelesen > 0);
+  bool warSpielMitErfolg = (seite == LESESPIEL && woerterGelesen > 0) ||
+                           (seite == MATHESPIEL && matheGeloest > 0);
   seite = (Seite)s;
   seiteSeit = millis();
   if (istNacht() && nachtWach) nachtWachSeit = seiteSeit;
@@ -1354,14 +1559,26 @@ void seiteWechseln(int s) {
   } else {
     wetterStart(seiteSeit);
   }
-  if (seite == AUGEN) starteKito(warLesenMitWort ? "happy" : KITO_IDLE);
+  if (seite == AUGEN) starteKito(warSpielMitErfolg ? "happy" : KITO_IDLE);
   if (seite == LESESPIEL) {
     leseStart = seiteSeit;
     leseBalkenGezeichnet = -1;
     woerterGelesen = 0;
+    matheGeloest = 0;
     naechstesWort();
+  } else if (seite == MATHESPIEL) {
+    leseStart = seiteSeit;
+    leseBalkenGezeichnet = -1;
+    woerterGelesen = 0;
+    matheGeloest = 0;
+    hatLetzteMathe = false;
+    matheDeckLen = 0;
+    mathePos = 0;
+    naechsteMatheAufgabe();
   } else {
     woerterGelesen = 0;
+    matheGeloest = 0;
+    matheAufgedeckt = false;
     stoppeRegenbogen();
     if (seite == WETTER) wetterLedTick(seiteSeit);
   }
@@ -1654,6 +1871,31 @@ void loop() {
             seiteDirty = true;
           }
         }
+      } else if (seite == MATHESPIEL) {
+        if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
+        if (lesespielCheer) {
+          lesespielCheer = false;
+          seiteSeit = jetzt;
+          seiteDirty = true;
+        } else if (!matheAufgedeckt) {
+          matheAufgedeckt = true;
+          seiteSeit = jetzt;
+          seiteDirty = true;
+        } else {
+          matheGeloest++;
+          naechsteMatheAufgabe();
+          seiteSeit = jetzt;
+          if (matheGeloest % 5 == 0) {
+            starteRegenbogen();
+            starteKito(naechsterCheer());
+            lesespielCheer = true;
+          } else {
+            seiteDirty = true;
+          }
+        }
+      } else if (seite == SPIEL_AUSWAHL) {
+        if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
+        seiteWechseln(LESESPIEL);
       } else if (seite == AUGEN && istSchlafend()) {
         nachtWach = true;
         nachtWachSeit = jetzt;
@@ -1668,9 +1910,18 @@ void loop() {
   }
   if (btnStable == LOW && !btnLongHandled && jetzt - btnPressStart >= LONG_PRESS_MS) {
     btnLongHandled = true;
-    if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
-    if (seite != LESESPIEL) seiteWechseln(LESESPIEL);
-    else                    seiteWechseln(AUGEN);
+    if (seite == AUGEN && istSchlafend()) {
+      nachtWach = true;
+      nachtWachSeit = jetzt;
+      seiteSeit = jetzt;
+      starteKito("startup");
+      Serial.println("Kito aufgeweckt!");
+    } else {
+      if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
+      if (seite == LESESPIEL || seite == MATHESPIEL) seiteWechseln(AUGEN);
+      else if (seite == SPIEL_AUSWAHL)              seiteWechseln(MATHESPIEL);
+      else                                          seiteWechseln(SPIEL_AUSWAHL);
+    }
   }
 
   if (!istNacht()) {
@@ -1682,7 +1933,10 @@ void loop() {
   if ((seite == PLAN || seite == WETTER) && jetzt - seiteSeit > PLAN_TIMEOUT_MS) {
     seiteWechseln(AUGEN);
   }
-  if (seite == LESESPIEL && jetzt - seiteSeit > WOERTER_TIMEOUT_MS) {
+  if ((seite == LESESPIEL || seite == MATHESPIEL) && jetzt - seiteSeit > WOERTER_TIMEOUT_MS) {
+    seiteWechseln(AUGEN);
+  }
+  if (seite == SPIEL_AUSWAHL && jetzt - seiteSeit > AUSWAHL_TIMEOUT_MS) {
     seiteWechseln(AUGEN);
   }
 
@@ -1725,8 +1979,9 @@ void loop() {
       wetterLedTick(jetzt);
       break;
     case LESESPIEL:
+    case MATHESPIEL:
       if (lesespielCheer) {
-        // Cheer-GIF darf den 10-Minuten-Balken ueberdecken; der Balken kommt mit dem naechsten Wort zurueck.
+        // Cheer-GIF darf den 10-Minuten-Balken ueberdecken; der Balken kommt mit der naechsten Aufgabe zurueck.
         if (kitoOffen && jetzt >= naechsterFrame) {
           int pause = 50;
           int mehr = gif.playFrame(false, &pause);
@@ -1739,11 +1994,19 @@ void loop() {
           }
         }
       } else if (seiteDirty) {
-        zeichneWort();
+        if (seite == LESESPIEL) zeichneWort();
+        else                    zeichneMathe();
         seiteDirty = false;
         neu = true;
       } else if (leseBalkenPx(jetzt) != leseBalkenGezeichnet) {
         zeichneLeseBalken(jetzt);
+        neu = true;
+      }
+      break;
+    case SPIEL_AUSWAHL:
+      if (seiteDirty) {
+        zeichneSpielAuswahl();
+        seiteDirty = false;
         neu = true;
       }
       break;
