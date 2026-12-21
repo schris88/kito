@@ -74,11 +74,36 @@ Modularer, einfarbig und komplett **ohne Stützstruktur** druckbarer Aufsteck-Ru
 
 ---
 
-## Ohne 90°-Adapter (`build_cat_enclosure_no_adapter.py`)
+## Akku-Version ohne 90°-Adapter (`build_cat_enclosure_no_adapter.py`)
 
-Dieselbe Katze in unveränderter Breite und Höhe, aber mit tieferem Rücken (`+Y`) für einen internen LiPo (`43,0 × 30,0 × 7,6 mm`) plus Lade-/Boost-Elektronik. Die Wangen bleiben dick; hinter dem Board sitzt eine enge Akkutasche (`43,6 × 30,6 × 8,0 mm`), dahinter die Elektronikbucht. Die linke Wange behält den schmalen USB-C-Schlitz für das Board-Kabel; rechts sitzt ein zweiter USB-C-Ladeausschnitt, ausgerichtet auf das `HW-373`/`TP4056`. Der Rückdeckel ist eine dünne, zulaufende Klebeplatte, die bündig in der hinteren Falz sitzt: im Kopf `46,3 mm` breit, unten `37,0 mm`. Er nimmt unten mittig den `SS12D00G3` auf (innere Haltetasche und Schieber-Langloch) mit Lüftungsschlitzen links und rechts daneben, oben das `28 mm` HW-373 in einer Einsteck-Halterung und links daneben das Eltichorix-Boost-Modul. Ein abnehmbarer Stopfen `cat_usbc_cover` schließt den linken USB-C-Wangenschlitz, wenn kein Kabel steckt: Passstift `6,30 × 11,70 mm` mit `0,15 mm` Spiel je Seite, `4,80 mm` gleichmäßiger Einstecktiefe, flachem Innenende, `0,80 mm` Außenflansch und flacher Zuglasche. Die Lasche ragt nur `2,60 mm` über die linke Wange (`X = -27,000 mm`) hinaus und endet mit einer `0,60 mm` Fingernagel-Lippe. Druckteile und STEP liegen in [`out_no_adapter/`](out_no_adapter/).
+Dieselbe Katze in unveränderter Breite, aber mit tieferem Rücken (`+Y`) für den internen LiPo plus Lade-/Boost-Elektronik. Das ist die kabellose Showcase-Version. Schaltplan und Stückliste: [`docs/wiring-battery-version.svg`](../docs/wiring-battery-version.svg) und [Haupt-README](../README.md).
 
-- [`out_no_adapter/cat_usbc_cover.stl`](out_no_adapter/cat_usbc_cover.stl) — Abnehmbarer USB-C-Wangenstopfen mit `0,80 mm` Flansch und flacher Zuglasche (`2,60 mm` Überstand). **Druck:** Griff nach unten auf `Z = 0`, ohne Stützstruktur.
+- **LiPo gemessen:** `43,0 × 30,0 × 7,6 mm` (`803040`, 3,7 V, 1000 mAh)
+- **Akkutasche:** `43,6 × 30,6 × 8,0 mm`
+- **Rückdeckel:** dünn, zulaufend, bündig in der Falz — Kopf `46,3 mm`, unten `37,0 mm`
+- **USB-C-Stopfen `cat_usbc_cover`:** Passstift `6,30 × 11,70 mm`, `0,15 mm` Spiel je Seite, flacher Schaft `4,80 mm`, Lasche `2,60 mm` über der linken Wange (`X = -27,000 mm`)
+- **CAD:** [`build_cat_enclosure_no_adapter.py`](build_cat_enclosure_no_adapter.py) (`build123d`)
+- **Außenmaß inkl. Schwanz und Ohren:** ca. `57,8 × 42,7 × 68,1 mm`
+
+Die linke Wange behält den USB-C-Schlitz zum Flashen; rechts sitzt der Lade-USB-C für das `HW-373`/`TP4056`. Der Rückdeckel nimmt unten den `SS12D00G3`, oben das 28-mm-HW-373 und links das `CKCS BS01`-Boost-Modul auf.
+
+### Druckteile (`out_no_adapter/`)
+
+Alle vier Teile sind **ohne Stützstruktur** druckbar (0,4-mm-Düse, PLA).
+
+| Datei | Rolle | Drucklage |
+| --- | --- | --- |
+| [`out_no_adapter/cat_body_front.stl`](out_no_adapter/cat_body_front.stl) | Hauptgehäuse mit Display, Ohren, Akkutasche, linkem Flash-USB-C und rechtem Lade-USB-C | aufrecht auf `Z = 0` |
+| [`out_no_adapter/cat_back_cover.stl`](out_no_adapter/cat_back_cover.stl) | zulaufender Klebe-Rückdeckel mit TP4056-, Boost- und Schalteraufnahme | flach auf der Rückseite |
+| [`out_no_adapter/cat_ear_button.stl`](out_no_adapter/cat_ear_button.stl) | linke Ohr-Taste, Flansch über `BOOT` | aufrecht auf dem Flansch |
+| [`out_no_adapter/cat_usbc_cover.stl`](out_no_adapter/cat_usbc_cover.stl) | Staubschutz für den linken USB-C-Schlitz, Schaft `4,80 mm`, Lasche `2,60 mm` | Griff nach unten auf `Z = 0` |
+| [`out_no_adapter/fit_test_coupon.stl`](out_no_adapter/fit_test_coupon.stl) | kurzer Passform-Ausschnitt | aufrecht auf `Z = 0` |
+
+**STEP:** `cat_body_front.step`, `cat_ear_button.step`, `cat_back_cover.step`, `cat_usbc_cover.step`, [`cat_enclosure_assembly.step`](out_no_adapter/cat_enclosure_assembly.step).
+
+Toleranzen: PCB `0,35 mm`, Ohrführung `0,40 mm`, USB-C-Stopfen `0,15 mm` je Seite, Deckelfalz `0,28 mm`.
+
+Vor dem Einbau den Boost von 12 V auf **5,0 V** stellen (`A` und `B` offen) und messen. Verdrahtung: [Schaltplan](../docs/wiring-battery-version.svg).
 
 ---
 

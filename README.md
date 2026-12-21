@@ -1,73 +1,151 @@
 # Kito
 
-Standalone Arduino firmware for **Kito** on the **Waveshare ESP32-C6-LCD-1.47** (`ESP32-C6FH8`, 8 MB flash, 172×320 ST7789 display, rotated 180° for the cat enclosure) — a cat toy that helps kids learn to read (German syllable reading game).
+**Kito** ist eine kleine Lernkatze für Kinder: animierte Augen, Stundenplan, Wetter und ein deutsches Silben-Lesespiel auf einem **Waveshare ESP32-C6-LCD-1.47**. Die aktuelle Showcase-Version ist **100 % kabellos** — LiPo, Laden und 5-V-Versorgung sitzen im Katzengehäuse.
 
-## Product
+Firmware, 3D-Druckteile und Verdrahtung liegen in diesem Repo. CAD-Quelle der Akku-Katze: [`enclosure/build_cat_enclosure_no_adapter.py`](enclosure/build_cat_enclosure_no_adapter.py) (`build123d`).
 
-| Kito with idle anime eyes | Kito in the German reading word game | CAD exploded view of the enclosure |
+## Produkt
+
+| Idle-Augen | Lesespiel mit Silbenbögen | CAD-Explosion (ältere USB-C-Variante) | Akku-Version, Explosionsansicht |
+| --- | --- | --- | --- |
+| ![Kito mit Idle-Augen](product-eyes.jpg) | ![Kito im Lesespiel](product-reading-game.jpg) | ![CAD-Explosionsansicht der USB-C-Katze](cad-exploded-view.jpg) | ![Explosionsansicht der Akku-Version mit vier Druckteilen](docs/battery-exploded-view.png) |
+
+## Funktionen
+
+- **Animierte Augen + Nachtmodus:** 14 Anime-Katzenaugen (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup` plus 7 Belohnungsclips). Ab 20:00–07:00 schläft Kito mit gedimmtem Display; ein kurzer Klick weckt sie.
+- **Stundenplan:** Icon-Karten für Klasse 1b, nach 14:00 der Plan für morgen.
+- **Wetter:** Live-Szenen über Open-Meteo, passende RGB-LED (`GPIO8`).
+- **10-Minuten-Lesespiel:** Langer Klick startet 123 deutsche Silbenwörter mit Silbenbögen. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
+- **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz = Augen → Stundenplan → Wetter. Lang (≥ 700 ms) = Lesespiel an/aus.
+- **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Werte liegen danach im NVS.
+- **Kabellose Akku-Version:** `803040`-LiPo, USB-C-Laden rechts, Schiebeschalter hinten, 5-V-Boost auf das ESP32-`5V`-Pad.
+
+Bedienung zum Ausdrucken: [`kito-bedienung.pdf`](kito-bedienung.pdf).
+
+## Gehäuse & 3D-Druck
+
+Zwei Gehäuse-Familien:
+
+| Version | Ordner | Strom |
 | --- | --- | --- |
-| ![Kito showing the idle anime cat eyes](product-eyes.jpg) | ![Kito showing the reading word game with syllable arcs](product-reading-game.jpg) | ![Exploded CAD view of the cat enclosure, LCD module, boost converter, switch, USB-C plug and ear button](cad-exploded-view.jpg) |
+| **Akku-Version** (Showcase) | [`enclosure/out_no_adapter/`](enclosure/out_no_adapter/) | intern, LiPo + Laden rechts |
+| **USB-C-Version** | [`enclosure/out/`](enclosure/out/) | Kabel über 90°-USB-C in der linken Wange |
 
-## Features
+Druck: 0,4-mm-Düse, PLA, **alle vier Akku-Teile ohne Stützstruktur**. Details, Toleranzen und Montage: [`enclosure/README.md`](enclosure/README.md). Vorschau: [`enclosure/stl_viewer.html`](enclosure/stl_viewer.html).
 
-- **Animated Anime Cat Eyes (`cat_eyes.h`, `tools/build_cat_eyes.py`):** 14 kawaii 320×172 cel-shaded anime cat-eye animations (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup`, plus 7 reading-reward cheer clips `cheer_stars`, `cheer_hearts`, `cheer_party`, `cheer_rainbow`, `cheer_wink`, `cheer_fireworks`, `cheer_magic`), with calm 2.5–5.5 s natural pauses between idle blinks and evening `sleepy` bias from 19:00–19:59.
-- **German Reading Word Game (`woerter.h`):**
-  - **Activation:** Long press (`>= 700 ms`) on `BOOT` (`GPIO9` / cat ear button) enters or exits the word game.
-  - **Next Word:** Short press advances through an on-the-fly randomized deck of **123** German 2- and 3-syllable words (max. 6 letters) strictly using `{O, I, U, A, E, M, L, S, W, R}` (no diphthongs `ei`, `eu`, `au`, `ie`, `ai`).
-  - **Syllable Arcs (*Silbenbögen*):** Distraction-free layout auto-picking the largest Century Gothic Bold *Druckschrift* font (`116`, `98`, `84`, or `70 px`) that fits the `320 × 172` screen, with alternating blue/red syllables and bold *Silbenbögen* underneath each syllable.
-  - **Rainbow & Cheer Reward:** Every **5** words read triggers a rainbow RGB LED (`GPIO8`) celebration alongside a non-repeating shuffled anime cheer animation (`cheer_stars`, `cheer_hearts`, `cheer_party`, `cheer_rainbow`, `cheer_wink`, `cheer_fireworks`, `cheer_magic`), and exiting a reading session greets with `happy`.
-  - **Auto-Idle:** Automatically returns to idle eyes after **3 minutes (180 seconds)** without a button press.
-  - **10-minute bar:** A 4 px full-width bar at the top fills over **10 minutes** of the reading session (yellow while running, green when the time is up). Cheer animations may cover it; the bar returns with the next word.
-- **School Timetable (Klasse 1b):** Icon-only subject cards (no text labels): trophy, book, notes, `1+2`, palette, leaf, cross, utensils — matching the livingroom dashboard. `2x` badges for double lessons. **Essen** on Monday, Tuesday, and Thursday. After **14:00**, shows the next day's schedule.
-- **Animated Hybrid Cat Weather (`weather_sprites.h`, `tools/build_weather_assets.py`):** Fetches current temperature, weather code, day/night flag (`is_day`), and daily min/max via Open-Meteo (`api.open-meteo.com`). Renders **9** live 25 FPS animated scenes combining eyes-only anime accessory sprites (sunglasses, colorful umbrella, winter beanie, ice scarf, startled lightning eyes) with procedural particles (`Sonnig`, `Heiter`, `Bewoelkt`, `Nebel`, `Regen`, `Schnee`, `Frost`, `Gewitter`, `Sternklar`) and matching RGB LED (`GPIO8`) ambient lighting (warm sun yellow, ice-blue snow/frost, rain blue, cloud white, mist cyan, night indigo, purple + white lightning flash).
-  - **Serial Preview Commands (115200 baud):** Send `w 0`..`w 8` to preview any weather scene & LED color immediately, or `w live` to return to live Open-Meteo data.
-- **Night Mode (20:00–07:00):** Dims the LCD backlight and plays `sleep` while in idle eyes mode. A single short button press while sleeping wakes the cat up first (`startup` animation + bright display for 60 s before falling back asleep).
-- **Short Press Navigation:** Cycles `Augen -> Stundenplan -> Wetter -> Augen` (auto-returns to `Augen` after **30 seconds**).
+### Akku-Version — vier Druckteile
 
-## Matching 3D Enclosure
+| Datei | Rolle | Drucklage | Hinweise |
+| --- | --- | --- | --- |
+| [`cat_body_front.stl`](enclosure/out_no_adapter/cat_body_front.stl) | Hauptgehäuse | aufrecht auf `Z = 0` | Akkutasche `43,6 × 30,6 × 8,0 mm`, linkes USB-C zum Flashen, rechtes USB-C zum Laden |
+| [`cat_back_cover.stl`](enclosure/out_no_adapter/cat_back_cover.stl) | Rückdeckel | flach auf der Rückseite | zulaufend, bündig: Kopf `46,3 mm`, unten `37,0 mm`; hält TP4056, Boost und Schalter |
+| [`cat_ear_button.stl`](enclosure/out_no_adapter/cat_ear_button.stl) | linke Ohr-Taste | aufrecht auf dem Flansch | `0,25 mm` Ruhespiel über `BOOT` |
+| [`cat_usbc_cover.stl`](enclosure/out_no_adapter/cat_usbc_cover.stl) | USB-C-Staubschutz | Griff nach unten | flacher Stift `4,80 mm`, Lasche nur `2,60 mm` über der Wange |
 
-- All printable variants live in [`enclosure/`](enclosure/): with/without 90° USB-C adapter, optional LiPo backpack, optional pillow base. Preview: [`enclosure/stl_viewer.html`](enclosure/stl_viewer.html).
+Passform: PCB `0,35 mm`, Ohr `0,40 mm`, USB-C-Stopfen `0,15 mm` je Seite. LiPo gemessen `43,0 × 30,0 × 7,6 mm`.
 
-## Hardware & Libraries
+Die USB-C-Version mit 90°-Adapter, optionalem Rucksack und Kissen bleibt unter [`enclosure/`](enclosure/).
 
-### Hardware (Bill of Materials)
+## Elektronik, Stückliste & Schaltplan (Akku-Version)
 
-| Part | Model / Spec | Key Dimensions & Notes | Link |
-| :--- | :--- | :--- | :--- |
-| **Microcontroller & Display** | Waveshare `ESP32-C6-LCD-1.47` (`ESP32-C6FH8`, 8 MB flash) | 1.47" 172×320 ST7789, non-touch, no soldered headers | [Amazon.de (`B0DHTMYTCY`)](https://www.amazon.de/dp/B0DHTMYTCY) |
-| **90° USB-C Adapter (Cat Cheek)** | Hama 90° USB-C Male-to-Female Adapter | `21.2 × 12.7 × 6.7 mm`, `6.8 mm` male plug, `4.3 mm` forward housing nose, backward exit | — |
-| **LiPo Battery (Backpack)** | 3.7 V 1000 mAh `803040` LiPo pouch w/ built-in PCM protection | `40 × 30 × 8 mm` (trim Micro-JST leads one-by-one, solder to `TC4056 B+`/`B-`) | [Amazon.de (`B0GJSH4J3S`)](https://www.amazon.de/dp/B0GJSH4J3S) |
-| **USB-C LiPo Charger (Backpack)** | Aideepen Type-C `TC4056` 5 V 1 A charger w/ dual protection | `~27 × 17.3 mm` (USB-C charging input through right backpack wall) | [Amazon.de (`B0BZSB3SBN`)](https://www.amazon.de/dp/B0BZSB3SBN) |
-| **5 V Boost Converter (Backpack)** | Eltichorix DC-DC Mini Step-Up Boost | `22 × 11 mm` (**set solder bridges A & B to `5.0 V` and verify with multimeter — defaults to `12 V`!**) | [Amazon.de (`B0H38WW9CZ`)](https://www.amazon.de/dp/B0H38WW9CZ) |
-| **Power Switch (Backpack)** | SUCHUANGUANG `SS12D00G3` Mini Vertical Slide Switch | `8.5 × 4.0 × 4.0 mm` body + `3.0 mm` knob (`TC4056 OUT+` → middle pin, outer pin → `Boost VIN+`) | [Amazon.de (`B08SJ2HVQB`)](https://www.amazon.de/dp/B08SJ2HVQB) |
-| **USB-C Output Plug (Backpack → Cat)** | PENGLIN USB 3.1 Type-C Male Breakout Board | `V`/`G` solder pads, 3 A (`5 V` output plugging directly into the Hama 90° adapter) | [Amazon.de (`B0D7V6XTYB`)](https://www.amazon.de/dp/B0D7V6XTYB) |
+![Verdrahtung der Akku-Version](docs/wiring-battery-version.svg)
 
-- **Arduino Core:** `esp32:esp32`
-- **Libraries:**
-  - `GFX Library for Arduino` (`Arduino_GFX_Library.h`)
-  - `AnimatedGIF` (`AnimatedGIF.h`)
-  - `ArduinoJson` (`ArduinoJson.h`)
-- **Bundled Fonts (`fonts/`):** `FreeSansBold12pt7b.h` (for `Stundenplan` and weather labels), `WeatherTempFont.h` (compact Century Gothic Bold weather numerals generated by `tools/build_weather_assets.py`), plus `ReadingFont70.h`, `ReadingFont84.h`, `ReadingFont98.h`, and `ReadingFont116.h` (Century Gothic Bold *Druckschrift* generated by `tools/gen_reading_fonts.py` for `<Arduino_GFX_Library.h>`).
+Datei: [`docs/wiring-battery-version.svg`](docs/wiring-battery-version.svg)
 
-## Anleitung
-
-- [ANLEITUNG.md](ANLEITUNG.md) — Firmware flashen, Handy mit **Kito-Setup** verbinden, WLAN eintragen.
-- [kito-bedienung.pdf](kito-bedienung.pdf) — eine Seite: kurzer Klick wechselt die Bildschirme, langer Klick startet den Lesemodus und beendet ihn wieder.
-
-## Wi-Fi Configuration
-
-On a freshly flashed board (empty NVS) the firmware starts a setup portal: the board opens its own access point **Kito-Setup**. The display shows `1. verbinde dich mit Kito-Setup`, `2. scanne QR-Code`, and a QR code for `http://192.168.4.1`. Join the access point from your phone, scan that code (or open the address), enter your SSID + password, and tap Connect. Step by step (German): [ANLEITUNG.md](ANLEITUNG.md). The values are stored in NVS and reused on every later boot. To change or reset them, edit the `NETZE[]` factory fallback in [`kito.ino`](kito.ino) before flashing, or send `wifi forget` over serial to clear the stored config and re-enter the portal.
-
-## Build & Upload (`arduino-cli`)
-
-Compile:
-
-```powershell
-& 'C:\Users\chris\arduino-cli\arduino-cli.exe' compile --fqbn esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB C:\dev\kito
+```mermaid
+flowchart LR
+  LiPo["LiPo 803040<br/>3,7 V / 1000 mAh"] -->|B+ / B−| TP["TP4056<br/>HW-373 V1.2.1"]
+  TP -->|OUT+| SW["SS12D00G3<br/>Mitte + außen"]
+  SW -->|IN+| BST["CKCS BS01<br/>5,0 V"]
+  BST -->|OUT+| D["1N5819 / SS14<br/>optional"]
+  D -->|Kathode| ESP["ESP32 5V-Pad"]
+  TP -->|OUT−| GND["gemeinsame Masse"]
+  BST --> GND
+  ESP --> GND
+  BST -.->|IN+ nach Schalter| ADC["100 kΩ / 100 kΩ<br/>IO1 optional"]
 ```
 
-Upload (replace `COM12` with the active port if different):
+### Pinbelegung
+
+| Von | Nach | Hinweis |
+| --- | --- | --- |
+| LiPo `+` / `−` | TP4056 `B+` / `B−` | JST-Adern einzeln abknipsen |
+| TP4056 `OUT+` | Schalter **Mitte** | Last nur bei EIN |
+| Schalter **außen** | Boost `IN+` | dahinter optionaler ADC-Abgriff |
+| Boost `OUT+` | optional Diode, dann ESP32 `5V` | Kathode/Ring Richtung ESP32 |
+| TP4056 `OUT−` | Boost `IN−`/`OUT−` → ESP32 `GND` | gemeinsame Masse |
+| Boost `IN+` | `100 kΩ` → `IO1` → `100 kΩ` → `GND` | optional, `0 µA` im Aus-Zustand |
+
+`IO1` = `GPIO1` = `ADC1_CH1`. Die Firmware nutzt den Pin derzeit nicht; der Teiler ist vorbereitet.
+
+### Stückliste
+
+| Teil | Typ | Maße / Hinweise |
+| --- | --- | --- |
+| MCU + Display | Waveshare `ESP32-C6-LCD-1.47` (`ESP32-C6FH8`, 8 MB) | 1,47″ 172×320 ST7789, ohne Stiftleisten · [Amazon `B0DHTMYTCY`](https://www.amazon.de/dp/B0DHTMYTCY) |
+| Akku | LiPo `803040`, 3,7 V, 1000 mAh, PCM | `43 × 30 × 7,6 mm` |
+| Lader | TP4056 `HW-373 V1.2.1`, USB-C | 28 mm, sitzt rechts im Rückdeckel |
+| Boost | Mini-Boost `CKCS BS01` | `22 × 11 mm`, **ab Werk 12 V** |
+| Schalter | `SS12D00G3` | `8,5 × 4,0 × 4,0 mm` + 3 mm Hub |
+| Diode (optional) | Schottky `1N5819` oder `SS14` | Backfeed-Schutz beim USB-C-Flashen |
+| ADC (optional) | 2× `100 kΩ` | Teiler an `IO1` |
+
+USB-C-Version zusätzlich: Hama 90°-USB-C-Adapter, siehe [`enclosure/README.md`](enclosure/README.md).
+
+> [!WARNING]
+> **Wichtiger Umbau: Boost-Modul von 12 V auf 5 V umstellen**
+>
+> `CKCS BS01` liefert **ab Werk 12 V**. 12 V am `5V`-Pad zerstören das ESP32-Board.
+>
+> | A | B | Ausgang |
+> | --- | --- | --- |
+> | 0 | 0 | **5 V** |
+> | 0 | 1 | 8 V |
+> | 1 | 0 | 9 V |
+> | 1 | 1 | 12 V (Auslieferung) |
+>
+> 1. Die zwei 0-Ω-SMD-Brücken unter **A** und **B** auslöten, bis beide Pads offen sind (`A=0`, `B=0`).
+> 2. Die Feedback-Widerstände `13C` / `30C` / `18C` / `01C` **nicht** anfassen.
+> 3. LiPo oder Labornetzteil an `IN+`/`IN−`, Schalter EIN, mit dem Multimeter **5,0 V** an `OUT+`/`OUT−` prüfen.
+> 4. Erst danach das ESP32 anschließen.
+> 5. Optional die Status-LED des Boost-Moduls entfernen, damit die Katze nachts nicht leuchtet.
+
+> [!IMPORTANT]
+> **Betrieb & Sicherheit**
+>
+> - **Rechtes USB-C** = Laden über TP4056. Für eine volle Nachtladung den Schalter **AUS** lassen, damit der TP4056 sauber terminiert.
+> - **Linkes USB-C** = Flashen/Debug am ESP32. Der Stopfen [`cat_usbc_cover.stl`](enclosure/out_no_adapter/cat_usbc_cover.stl) schützt den Schlitz.
+> - Ohne Schottky-Diode die Katze **immer ausschalten**, bevor das PC-USB-C steckt. Sonst kann USB-5 V in den Boost zurückspeisen.
+> - LiPo nie quetschen, nie ohne PCM laden, JST-Adern nur einzeln trennen.
+
+## Firmware flashen & einrichten
+
+Schritt für Schritt: [`ANLEITUNG.md`](ANLEITUNG.md).
+
+**Board:** `esp32:esp32:esp32c6` · `CDCOnBoot=cdc` · `FlashSize=8M` · `PartitionScheme=default_8MB`
 
 ```powershell
-& 'C:\Users\chris\arduino-cli\arduino-cli.exe' upload -p COM12 --fqbn esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB C:\dev\kito
+arduino-cli core update-index
+arduino-cli core install esp32:esp32
+arduino-cli lib install "GFX Library for Arduino" AnimatedGIF ArduinoJson
+
+git clone https://github.com/schris88/kito.git
+cd kito
+arduino-cli board list
+
+$fqbn = "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB"
+arduino-cli compile --fqbn $fqbn .
+arduino-cli upload -p COM12 --fqbn $fqbn .
 ```
+
+`COM12` durch den eigenen Port ersetzen. Startet der Upload nicht: **BOOT** halten, **RESET** tippen, **BOOT** loslassen.
+
+Nach dem ersten Flash zeigt das Display `1. verbinde dich mit Kito-Setup` und den QR-Code für `http://192.168.4.1`. WLAN später ändern: seriell `115200`, `wifi forget` oder `wifi setup`.
+
+`NETZE[]` in [`kito.ino`](kito.ino) ist nur ein Platzhalter-Fallback. Das Heim-WLAN kommt aus dem Portal, nicht aus dem Quelltext.
+
+### Bibliotheken & Firmware-Dateien
+
+- Arduino-Core `esp32:esp32`
+- `GFX Library for Arduino`, `AnimatedGIF`, `ArduinoJson`
+- Fonts unter [`fonts/`](fonts/), Augen unter `cat_eyes.h`, Wörter unter `woerter.h`
