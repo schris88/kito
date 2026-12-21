@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1040" viewBox="0 0 1520 1040" role="img" aria-labelledby="title desc">
+  <title id="title">Kito Akku-Version — Verdrahtung</title>
+  <desc id="desc">Schaltplan der kabellosen Akku-Version: LiPo 803040, TP4056 HW-373, Schiebeschalter SS12D00G3, Mini-Boost CKCS BS01, optionale Schottky-Diode und Waveshare ESP32-C6-LCD-1.47.</desc>
+
+  <defs>
+    <style>
+      .title { font: 700 28px Inter, "Noto Sans", "DejaVu Sans", sans-serif; fill: #0f172a; }
+      .sub { font: 500 15px Inter, "Noto Sans", "DejaVu Sans", sans-serif; fill: #475569; }
+      .h { font: 700 16px Inter, "Noto Sans", "DejaVu Sans", sans-serif; fill: #0f172a; }
+      .t { font: 500 13px Inter, "Noto Sans", "DejaVu Sans", sans-serif; fill: #1e293b; }
+      .s { font: 500 12px Inter, "Noto Sans", "DejaVu Sans", sans-serif; fill: #475569; }
+      .pin { font: 700 12px Inter, "Noto Sans", "DejaVu Sans", sans-serif; fill: #0f172a; }
+      .lbl { font: 700 12px Inter, "Noto Sans", "DejaVu Sans", sans-serif; }
+      .warn { font: 700 13px Inter, "Noto Sans", "DejaVu Sans", sans-serif; fill: #9a3412; }
+      .wire-plus { fill: none; stroke: #dc2626; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+      .wire-gnd { fill: none; stroke: #1e293b; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+      .wire-5v { fill: none; stroke: #ea580c; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+      .wire-adc { fill: none; stroke: #2563eb; stroke-width: 2.4; stroke-dasharray: 8 6; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+    <marker id="arrPlus" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arr5v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#ea580c"/>
+    </marker>
+    <marker id="arrAdc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <rect width="1520" height="1040" fill="#f4f7fb"/>
+  <rect x="16" y="16" width="1488" height="1008" rx="18" fill="#ffffff" stroke="#dbe3ee" stroke-width="2"/>
+
+  <text class="title" x="44" y="60">Kito · Akku-Version · Verdrahtung</text>
+  <text class="sub" x="44" y="86">LiPo 803040 → TP4056 / HW-373 → Schiebeschalter → 5-V-Boost → Waveshare ESP32-C6-LCD-1.47</text>
+
+  <g transform="translate(1008,38)">
+    <rect x="0" y="0" width="468" height="58" rx="10" fill="#f8fafc" stroke="#dbe3ee"/>
+    <line class="wire-plus" x1="16" y1="20" x2="50" y2="20"/>
+    <text class="s" x="58" y="24">Plus / Akku</text>
+    <line class="wire-5v" x1="168" y1="20" x2="202" y2="20"/>
+    <text class="s" x="210" y="24">5,0 V</text>
+    <line class="wire-gnd" x1="268" y1="20" x2="302" y2="20"/>
+    <text class="s" x="310" y="24">Masse (GND)</text>
+    <line class="wire-adc" x1="16" y1="42" x2="50" y2="42"/>
+    <text class="s" x="58" y="46">optionaler ADC-Abgriff (gestrichelt)</text>
+  </g>
+
+  <!-- LiPo -->
+  <rect x="44" y="128" width="248" height="214" rx="14" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+  <path d="M44 142 a14 14 0 0 1 14-14 h220 a14 14 0 0 1 14 14 v28 h-248 z" fill="#fee2e2"/>
+  <text class="h" x="64" y="156">LiPo 803040</text>
+  <text class="t" x="64" y="196">3,7 V · 1000 mAh</text>
+  <text class="s" x="64" y="218">43 × 30 × 7,6 mm</text>
+  <text class="s" x="64" y="238">Pouch mit PCM-Schutz</text>
+  <text class="pin" x="168" y="278" fill="#b91c1c">B+  rot</text>
+  <circle cx="280" cy="274" r="6" fill="#dc2626"/>
+  <text class="pin" x="148" y="314" fill="#1e293b">B−  schwarz</text>
+  <circle cx="280" cy="310" r="6" fill="#1e293b"/>
+
+  <!-- TP4056 -->
+  <rect x="368" y="128" width="292" height="250" rx="14" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+  <path d="M368 142 a14 14 0 0 1 14-14 h264 a14 14 0 0 1 14 14 v28 h-292 z" fill="#ffedd5"/>
+  <text class="h" x="388" y="156">TP4056 · HW-373 V1.2.1</text>
+  <text class="t" x="388" y="196">USB-C-Lademodul · 28 mm</text>
+  <text class="s" x="388" y="218">USB-C zur rechten Gehäusewand</text>
+  <rect x="548" y="232" width="90" height="26" rx="6" fill="#fff7ed" stroke="#c2410c"/>
+  <text class="pin" x="564" y="250">USB-C</text>
+  <text class="s" x="388" y="250">Laden rechts</text>
+  <circle cx="380" cy="274" r="6" fill="#dc2626"/>
+  <text class="pin" x="394" y="279" fill="#b91c1c">B+</text>
+  <circle cx="380" cy="310" r="6" fill="#1e293b"/>
+  <text class="pin" x="394" y="315" fill="#1e293b">B−</text>
+  <circle cx="648" cy="274" r="6" fill="#dc2626"/>
+  <text class="pin" x="568" y="279" fill="#b91c1c">OUT+</text>
+  <circle cx="648" cy="338" r="6" fill="#1e293b"/>
+  <text class="pin" x="568" y="343" fill="#1e293b">OUT−</text>
+
+  <!-- Switch -->
+  <rect x="736" y="128" width="248" height="214" rx="14" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+  <path d="M736 142 a14 14 0 0 1 14-14 h220 a14 14 0 0 1 14 14 v28 h-248 z" fill="#e0e7ff"/>
+  <text class="h" x="756" y="156">Schiebeschalter</text>
+  <text class="t" x="756" y="196">SS12D00G3</text>
+  <text class="s" x="756" y="218">8,5 × 4,0 × 4,0 mm + 3 mm Hub</text>
+  <text class="s" x="756" y="238">mittlerer + äußerer Pin</text>
+  <circle cx="748" cy="274" r="6" fill="#dc2626"/>
+  <text class="pin" x="762" y="279" fill="#b91c1c">Mitte</text>
+  <circle cx="972" cy="274" r="6" fill="#dc2626"/>
+  <text class="pin" x="888" y="279" fill="#b91c1c">außen</text>
+  <text class="s" x="756" y="314">AUS = Last getrennt, 0 µA</text>
+
+  <!-- Boost -->
+  <rect x="1060" y="128" width="416" height="250" rx="14" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+  <path d="M1060 142 a14 14 0 0 1 14-14 h388 a14 14 0 0 1 14 14 v28 h-416 z" fill="#fef3c7"/>
+  <text class="h" x="1080" y="156">Mini-Boost · CKCS BS01</text>
+  <text class="t" x="1080" y="196">22 × 11 mm · Step-Up auf 5,0 V</text>
+  <rect x="1080" y="210" width="376" height="48" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text class="warn" x="1096" y="230">A &amp; B offen = 5,0 V!</text>
+  <text class="warn" x="1096" y="248">Ab Werk 12 V! Vor Anschluss messen.</text>
+  <circle cx="1072" cy="286" r="6" fill="#dc2626"/>
+  <text class="pin" x="1086" y="291" fill="#b91c1c">IN+</text>
+  <circle cx="1072" cy="338" r="6" fill="#1e293b"/>
+  <text class="pin" x="1086" y="343" fill="#1e293b">IN− / OUT−</text>
+  <circle cx="1464" cy="286" r="6" fill="#ea580c"/>
+  <text class="pin" x="1368" y="291" fill="#c2410c">OUT+ 5V</text>
+
+  <!-- Plus chain -->
+  <path class="wire-plus" d="M280 274 H368" marker-end="url(#arrPlus)"/>
+  <text class="lbl" x="308" y="264" fill="#b91c1c">B+</text>
+  <path class="wire-gnd" d="M280 310 H368"/>
+  <text class="lbl" x="308" y="330" fill="#1e293b">B−</text>
+  <path class="wire-plus" d="M648 274 H736" marker-end="url(#arrPlus)"/>
+  <text class="lbl" x="668" y="264" fill="#b91c1c">OUT+</text>
+  <path class="wire-plus" d="M972 274 H1060" marker-end="url(#arrPlus)"/>
+  <text class="lbl" x="992" y="264" fill="#b91c1c">IN+</text>
+
+  <!-- GND rail -->
+  <path class="wire-gnd" d="M648 338 V412 H1072 V338"/>
+  <circle cx="860" cy="412" r="5" fill="#1e293b"/>
+  <text class="lbl" x="700" y="404" fill="#1e293b">gemeinsame Masse · TP4056 OUT− → Boost IN−/OUT−</text>
+
+  <!-- 5 V down the right side into optional diode -->
+  <path class="wire-5v" d="M1464 286 H1490 V470"/>
+  <text class="lbl" x="1408" y="430" fill="#c2410c">OUT+ 5V</text>
+
+  <!-- Diode -->
+  <rect x="1060" y="470" width="416" height="148" rx="14" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+  <text class="h" x="1080" y="500">optional: Schottky-Diode</text>
+  <text class="t" x="1080" y="524">1N5819 oder SS14</text>
+  <text class="s" x="1080" y="548">Anode ← Boost OUT+</text>
+  <text class="s" x="1080" y="568">Kathode / Ring → ESP32 5V-Pad</text>
+  <text class="s" x="1080" y="588">schützt vor Backfeed beim USB-C-Flashen</text>
+  <text class="s" x="1080" y="606">ohne Diode: vor PC-USB immer ausschalten</text>
+  <path class="wire-5v" d="M1490 470 V618"/>
+
+  <!-- ESP32 -->
+  <rect x="368" y="700" width="1108" height="250" rx="14" fill="#ffffff" stroke="#1f2937" stroke-width="2"/>
+  <path d="M368 714 a14 14 0 0 1 14-14 h1080 a14 14 0 0 1 14 14 v28 h-1108 z" fill="#dcfce7"/>
+  <text class="h" x="388" y="728">Waveshare ESP32-C6-LCD-1.47</text>
+  <text class="t" x="388" y="768">ESP32-C6FH8 · 8 MB Flash · 1,47″ 172×320 ST7789 · ohne verlötete Stiftleisten</text>
+  <text class="s" x="388" y="790">linkes USB-C = Flashen / Debug · rechtes USB-C der Katze = Laden über TP4056</text>
+
+  <rect x="408" y="820" width="200" height="96" rx="10" fill="#fff7ed" stroke="#ea580c"/>
+  <text class="pin" x="468" y="858" fill="#c2410c">5V-Pad</text>
+  <text class="s" x="444" y="882">Versorgung 5,0 V</text>
+  <text class="s" x="430" y="900">nach Diode / Boost</text>
+
+  <rect x="632" y="820" width="200" height="96" rx="10" fill="#f1f5f9" stroke="#1e293b"/>
+  <text class="pin" x="692" y="858" fill="#1e293b">GND-Pad</text>
+  <text class="s" x="668" y="882">gemeinsame Masse</text>
+  <text class="s" x="656" y="900">OUT− / IN− / OUT−</text>
+
+  <rect x="856" y="820" width="220" height="96" rx="10" fill="#eff6ff" stroke="#2563eb"/>
+  <text class="pin" x="900" y="858" fill="#1d4ed8">IO1 / GPIO1</text>
+  <text class="s" x="900" y="882">ADC1_CH1 · optional</text>
+  <text class="s" x="888" y="900">Akkustand über Teiler</text>
+
+  <rect x="1100" y="820" width="200" height="96" rx="10" fill="#f8fafc" stroke="#64748b"/>
+  <text class="pin" x="1148" y="858">USB-C links</text>
+  <text class="s" x="1136" y="882">nur Flashen</text>
+  <text class="s" x="1124" y="900">Staubschutz-Stopfen</text>
+
+  <!-- 5V and GND into ESP32 pads from above, staying outside the title bar -->
+  <path class="wire-5v" d="M1490 618 V668 H508 V820" marker-end="url(#arr5v)"/>
+  <text class="lbl" x="456" y="660" fill="#c2410c">5V</text>
+  <path class="wire-gnd" d="M860 412 V668 H732 V820"/>
+  <text class="lbl" x="744" y="660" fill="#1e293b">GND</text>
+
+  <!-- Optional ADC box: full divider stays inside the dashed frame -->
+  <rect x="44" y="470" width="292" height="250" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="7 5"/>
+  <text class="h" x="64" y="500">optionaler Akkustand</text>
+  <text class="s" x="64" y="522">Abgriff hinter dem Schalter</text>
+  <text class="s" x="64" y="542">Boost IN+ · 0 µA im Aus-Zustand</text>
+  <text class="pin" x="64" y="580" fill="#1d4ed8">Boost IN+</text>
+  <rect x="168" y="562" width="88" height="32" rx="6" fill="#eff6ff" stroke="#2563eb"/>
+  <text class="pin" x="184" y="583" fill="#1d4ed8">100 kΩ</text>
+  <path class="wire-adc" d="M132 578 H168"/>
+  <path class="wire-adc" d="M256 578 H286"/>
+  <text class="lbl" x="258" y="568" fill="#1d4ed8">IO1</text>
+  <path class="wire-adc" d="M212 594 V628"/>
+  <rect x="168" y="628" width="88" height="32" rx="6" fill="#eff6ff" stroke="#2563eb"/>
+  <text class="pin" x="184" y="649" fill="#1d4ed8">100 kΩ</text>
+  <path class="wire-adc" d="M212 660 V688 H120"/>
+  <text class="lbl" x="64" y="693" fill="#1e293b">GND</text>
+  <text class="s" x="64" y="712">Teiler 1:2 → ca. 1,5–2,1 V an IO1</text>
+
+  <!-- IO1 sense line routed below the ESP32 pads, then up into IO1 -->
+  <path class="wire-adc" d="M336 578 H352 V968 H966 V916" marker-end="url(#arrAdc)"/>
+  <text class="lbl" x="978" y="960" fill="#1d4ed8">IO1</text>
+
+  <!-- ADC tap from Boost IN+ : down, left above GND rail, into ADC box -->
+  <path class="wire-adc" d="M1072 286 V448 H190 V470"/>
+  <circle cx="1072" cy="286" r="5" fill="#2563eb"/>
+  <text class="lbl" x="820" y="440" fill="#1d4ed8">IN+ nach Schalter</text>
+
+  <text class="s" x="368" y="1008">Vor dem ersten Einschalten: Boost auf 5,0 V stellen und mit dem Multimeter prüfen. 12 V zerstören das ESP32-Board.</text>
+</svg>

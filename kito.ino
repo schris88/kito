@@ -35,9 +35,10 @@
 
 // ================== EINSTELLUNGEN ==================
 struct Netz { const char* name; const char* passwort; };
+// Factory-Fallback. Beim ersten Start (leeres NVS) oeffnet das Board das Portal
+// "Kito-Setup"; SSID und Passwort landen danach in NVS. Optional hier eintragen:
 const Netz NETZE[] = {
-  { "Fritz 7520_2,4", "jenny100%hot" },
-  { "Rothfuss",       "jenny100%hot" },
+  { "DEIN_WLAN", "DEIN_PASSWORT" },
 };
 const int NETZ_ANZAHL = sizeof(NETZE) / sizeof(NETZE[0]);
 
