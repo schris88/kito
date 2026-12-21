@@ -9,6 +9,7 @@
   Stundenplan Klasse 1b (ab 14 Uhr der von morgen), Wortschatz in woerter.h.
   WLAN: fresh flash -> Setup-Portal. Display: 1. WLAN Kito-Setup  2. QR auf http://192.168.4.1
         (SSID+Passwort, gespeichert in NVS, beim naechsten Start wiederverwendet).
+        Nach NTP-Zeit und Open-Meteo-Wetter: WIFI_OFF bis zum naechsten Neustart (Akku).
 */
 
 #include <WiFi.h>
@@ -439,6 +440,7 @@ float wTemp = 0, wMax = 0, wMin = 0;
 int wCode = 0;
 bool wIsDay = true;
 unsigned long letzteAbfrage = 0;
+bool wlanAbgeschaltet = false;
 
 void holeWetter() {
   WiFiClientSecure client;
@@ -1313,6 +1315,9 @@ void serialTick(unsigned long jetzt) {
           wetterStart(jetzt);
           Serial.printf("Wetter-Demo %d: %s\n", idx, wetterTypName((WetterTyp)idx));
         } else if (strcmp(sbuf, "wifi setup") == 0) {
+          wlanAbgeschaltet = false;
+          wetterOk = false;
+          letzteAbfrage = 0;
           requestSetup = true;
           Serial.println("WLAN: Setup-Portal requested");
         } else if (strcmp(sbuf, "wifi forget") == 0) {
@@ -1320,6 +1325,9 @@ void serialTick(unsigned long jetzt) {
           prefs.remove("ssid"); prefs.remove("pass");
           prefs.end();
           cfgSsid = ""; cfgPass = "";
+          wlanAbgeschaltet = false;
+          wetterOk = false;
+          letzteAbfrage = 0;
           Serial.println("WLAN: config cleared (next boot -> Setup-Portal)");
         } else if (strcmp(sbuf, "wifi show") == 0) {
           Serial.printf("WLAN cfg ssid=[%s] pass=[%s]\n", cfgSsid.c_str(), cfgPass.c_str());
@@ -1529,7 +1537,18 @@ bool runSetupPortal() {
   return setupDone;
 }
 
+void wlanAbschaltenWennBereit() {
+  if (wlanAbgeschaltet || !wetterOk) return;
+  struct tm ti;
+  if (!zeitBekannt(ti)) return;
+  WiFi.disconnect(true, false);   // eraseap = false: NVS-WLAN bleibt erhalten
+  WiFi.mode(WIFI_OFF);
+  wlanAbgeschaltet = true;
+  Serial.println("WLAN: Zeit + Wetter geladen -> WIFI_OFF");
+}
+
 void wlanVersuch() {
+  if (wlanAbgeschaltet) return;
   String name, pass;
   if (haveConfig()) {
     name = cfgSsid;
@@ -1675,15 +1694,19 @@ void loop() {
     seiteDirty = true;
   }
 
-  if (WiFi.status() != WL_CONNECTED && jetzt - letzterWlanVersuch > 20000) wlanVersuch();
+  if (!wlanAbgeschaltet) {
+    if (WiFi.status() != WL_CONNECTED && jetzt - letzterWlanVersuch > 20000) wlanVersuch();
 
-  unsigned long intervall = wetterOk ? 15UL * 60 * 1000 : 60UL * 1000;
-  if (WiFi.status() == WL_CONNECTED && wlanVerbundenSeit != 0 &&
-      jetzt - wlanVerbundenSeit >= 2500 &&
-      (letzteAbfrage == 0 || jetzt - letzteAbfrage > intervall)) {
-    letzteAbfrage = jetzt;
-    holeWetter();
-    if (seite == WETTER) seiteDirty = true;
+    unsigned long intervall = wetterOk ? 15UL * 60 * 1000 : 60UL * 1000;
+    if (WiFi.status() == WL_CONNECTED && wlanVerbundenSeit != 0 &&
+        jetzt - wlanVerbundenSeit >= 2500 &&
+        (letzteAbfrage == 0 || jetzt - letzteAbfrage > intervall)) {
+      letzteAbfrage = jetzt;
+      holeWetter();
+      if (seite == WETTER) seiteDirty = true;
+    }
+
+    wlanAbschaltenWennBereit();
   }
 
   static int helligkeit = -1;
