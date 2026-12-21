@@ -34,11 +34,11 @@ Board per USB-C anschließen und den Port ablesen:
 arduino-cli board list
 ```
 
-Kompilieren und hochladen. `COM12` durch den Port aus der Liste ersetzen. `FlashSize=8M` ist nötig, sonst passt die Firmware nicht auf das Board. `CDCOnBoot=cdc` lässt die USB-Schnittstelle nach dem Start sichtbar.
+Kompilieren und hochladen. `COM12` durch den Port aus der Liste ersetzen. `FlashSize=8M` ist nötig, sonst passt die Firmware nicht auf das Board. `CDCOnBoot=cdc` lässt die USB-Schnittstelle nach dem Start sichtbar. `PartitionScheme=custom` nutzt die [`partitions.csv`](partitions.csv) im Sketch-Ordner (7 MB App, ohne zweiten OTA-Slot). `--build-property upload.maximum_size=7340032` lässt `arduino-cli` die echte App-Größe prüfen. In der Arduino IDE: **Tools → Partition Scheme → Custom**. `nvs` bleibt unverändert, gespeichertes WLAN bleibt erhalten.
 
 ```powershell
-$fqbn = "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB"
-arduino-cli compile --fqbn $fqbn .
+$fqbn = "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=custom"
+arduino-cli compile --fqbn $fqbn --build-property upload.maximum_size=7340032 .
 arduino-cli upload -p COM12 --fqbn $fqbn .
 ```
 

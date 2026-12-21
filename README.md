@@ -124,7 +124,9 @@ USB-C-Version zusätzlich: Hama 90°-USB-C-Adapter, siehe [`enclosure/README.md`
 
 Schritt für Schritt: [`ANLEITUNG.md`](ANLEITUNG.md).
 
-**Board:** `esp32:esp32:esp32c6` · `CDCOnBoot=cdc` · `FlashSize=8M` · `PartitionScheme=default_8MB`
+**Board:** `esp32:esp32:esp32c6` · `CDCOnBoot=cdc` · `FlashSize=8M` · `PartitionScheme=custom`
+
+Kito flasht nur per USB. [`partitions.csv`](partitions.csv) neben `kito.ino` ersetzt die zweite OTA-App durch eine 7-MB-`app0`-Partition. `nvs` bleibt bei `0x9000` / `0x5000`, gespeichertes WLAN übersteht das USB-Flashen. Arduino-ESP32 übernimmt eine `partitions.csv` im Sketch-Ordner automatisch. `PartitionScheme=custom` allein meldet 16 MB als Maximum; `upload.maximum_size=7340032` setzt die Prüfung auf die echte `app0`-Größe. In der Arduino IDE: **Tools → Partition Scheme → Custom**.
 
 ```powershell
 arduino-cli core update-index
@@ -135,8 +137,8 @@ git clone https://github.com/schris88/kito.git
 cd kito
 arduino-cli board list
 
-$fqbn = "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB"
-arduino-cli compile --fqbn $fqbn .
+$fqbn = "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=custom"
+arduino-cli compile --fqbn $fqbn --build-property upload.maximum_size=7340032 .
 arduino-cli upload -p COM12 --fqbn $fqbn .
 ```
 
