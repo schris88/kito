@@ -216,12 +216,12 @@ USBC_CHEEK_OUTER_X = -HEAD_W / 2.0  # -27.000 mm flat left cheek at the slot
 USBC_COVER_CLEAR_MM = 0.15       # Radial clearance per side
 USBC_COVER_CHAMFER_MM = 0.40     # Lead-in on the inner stem tip
 USBC_COVER_STEM_DEPTH = 4.80     # Uniform stem depth from the cheek; 0.40 mm short of the battery wall
-USBC_COVER_FLANGE_T = 1.10       # Outer lip thickness
+USBC_COVER_FLANGE_T = 0.80       # Outer lip thickness
 USBC_COVER_FLANGE_OVERLAP = 1.10 # Radial overlap beyond the slot
-USBC_COVER_HANDLE_PROJ = 5.50    # Outward pull-tab projection past the flange
-USBC_COVER_HANDLE_TIP_Y = 6.40
-USBC_COVER_HANDLE_TIP_Z = 8.00
-USBC_COVER_LIP_H = 0.70          # Grip lip height at the outer handle end
+USBC_COVER_HANDLE_PROJ = 1.80    # Outward pull-tab projection past the flange
+USBC_COVER_HANDLE_TIP_Y = 7.20   # Wider pinch end keeps the short loft under ~36°
+USBC_COVER_HANDLE_TIP_Z = 12.60
+USBC_COVER_LIP_H = 0.60          # Grip lip height at the outer handle end
 USBC_COVER_LIP_GROW = 0.45       # Grip lip radial growth for a fingernail catch
 
 # HW-373 / TP4056 USB-C charger, flat on the inner backplate, USB-C toward +X.
@@ -607,7 +607,8 @@ def build_cat_usbc_cover() -> object:
     """Removable snug plug for the left ESP32 USB-C cheek slot.
 
     Seated coordinates: stem enters +X through the cheek, flange sits flush on the
-    flat outer face at X = -27.000 mm, and the pull handle projects further -X.
+    flat outer face at X = -27.000 mm, and the low-profile pull handle projects
+    2.60 mm further -X (0.80 mm flange + 1.80 mm tab) to X = -29.600 mm.
     The stem is a uniform 4.80 mm deep pill ending at X = -22.200 mm, 0.40 mm
     short of the battery-pocket wall and ~1.80 mm short of the USB-C shell, with
     a flat symmetrical tip and a 0.40 mm lead-in chamfer around the full perimeter.
