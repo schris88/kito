@@ -8,22 +8,43 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KF_DIR = os.path.join(ROOT, "assets", "keyframes")
 SPRITE_HEADER = os.path.join(ROOT, "weather_sprites.h")
 FONT_HEADER = os.path.join(ROOT, "fonts", "WeatherTempFont.h")
-FONT_TTF = r"C:\Windows\Fonts\GOTHICB.TTF"
-PREVIEW_PATH = (
-    r"C:\Users\chris\.gemini\antigravity\brain\0e51596a-80b8-40fd-8c74-3b3a9de1cca1"
-    r"\scratch\weather_sprites_preview.png"
-)
+PREVIEW_PATH = os.path.join(ROOT, "scratch", "weather_sprites_preview.png")
 
+SCREEN_W, SCREEN_H = 320, 172
+# Full-screen weather cats: fill the 320 px width whenever the accessory silhouette
+# still fits in 172 px. Tall scenes (umbrella / beanie) are height-limited instead.
 SPRITE_SPECS = [
-    ("WX_SPR_SUN",     "wx_sun.png",   156, 132),
-    ("WX_SPR_NEUTRAL", "neutral.png",  148, 130),
-    ("WX_SPR_SLEEPY",  "sleepy.png",   148, 130),
-    ("WX_SPR_RAIN",    "wx_rain.png",  156, 138),
-    ("WX_SPR_SNOW",    "wx_snow.png",  156, 138),
-    ("WX_SPR_FROST",   "wx_frost.png", 156, 138),
-    ("WX_SPR_STORM",   "wx_storm.png", 152, 134),
-    ("WX_SPR_WOW",     "wow.png",      148, 130),
+    # sym, file, max_w, max_h, y_bias (positive = lower), min_top
+    # min_top keeps the top-right tmax pill clear of eyes and accessories.
+    ("WX_SPR_SUN",     "wx_sun.png",   300, 124, 10, 46),
+    ("WX_SPR_NEUTRAL", "neutral.png",  314, 150, 12, 48),
+    ("WX_SPR_SLEEPY",  "sleepy.png",   314, 150, 10, 48),
+    ("WX_SPR_RAIN",    "wx_rain.png",  280, 124,  4, 46),
+    ("WX_SPR_SNOW",    "wx_snow.png",  300, 164,  2,  4),
+    ("WX_SPR_FROST",   "wx_frost.png", 280, 122,  4, 46),
+    ("WX_SPR_STORM",   "wx_storm.png", 312, 150, 10, 46),
+    ("WX_SPR_WOW",     "wow.png",      314, 150, 12, 48),
 ]
+
+FONT_CANDIDATES = [
+    os.environ.get("KITO_WEATHER_FONT", ""),
+    r"C:\Windows\Fonts\GOTHICB.TTF",
+    "/tmp/fonts/texgyreadventor-bold.otf",
+    "/usr/share/fonts/opentype/texgyre/texgyreadventor-bold.otf",
+    "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/macos/Inter-Bold.ttf",
+]
+
+
+def resolve_font_path() -> str:
+    for path in FONT_CANDIDATES:
+        if path and os.path.isfile(path):
+            return path
+    raise FileNotFoundError(
+        "No weather TTF/OTF found. Set KITO_WEATHER_FONT to Century Gothic Bold "
+        "or a metric-compatible substitute such as TeX Gyre Adventor Bold."
+    )
 
 
 def rgb565(r: int, g: int, b: int) -> int:
@@ -61,7 +82,7 @@ def floodfill_background_mask(im: Image.Image, thresh: int = 18) -> list[list[bo
     return bg
 
 
-def extract_sprite(sym: str, fname: str, max_w: int, max_h: int) -> dict:
+def extract_sprite(sym: str, fname: str, max_w: int, max_h: int, y_bias: int, min_top: int = 2) -> dict:
     src = Image.open(os.path.join(KF_DIR, fname)).convert("RGB")
     sw, sh = src.size
     bg = floodfill_background_mask(src, thresh=18)
@@ -152,8 +173,9 @@ def extract_sprite(sym: str, fname: str, max_w: int, max_h: int) -> dict:
     decoded = rle_decode(encoded, tw * th)
     assert decoded == indices, f"RLE roundtrip mismatch on {sym}!"
 
-    base_x = max(4, min(168 - tw, 84 - tw // 2))
-    base_y = max(8, min(164 - th, 88 - th // 2))
+    base_x = (SCREEN_W - tw) // 2
+    base_y = (SCREEN_H - th) // 2 + y_bias
+    base_y = max(min_top, min(SCREEN_H - 2 - th, base_y))
 
     return {
         "sym": sym,
@@ -282,8 +304,9 @@ def write_weather_sprites_header(sprites: list[dict]) -> int:
 
 
 def write_weather_temp_font() -> int:
-    """Generate compact 50px Century Gothic Bold Adafruit GFXfont for '-' (0x2D) .. '9' (0x39)."""
-    font = ImageFont.truetype(FONT_TTF, 68)
+    """Generate compact ~24px Century Gothic Bold Adafruit GFXfont for '-' (0x2D) .. '9' (0x39)."""
+    font_path = resolve_font_path()
+    font = ImageFont.truetype(font_path, 32)
     first, last = 0x2D, 0x39  # '-' '.' '/' '0'..'9'
     bitmaps = bytearray()
     glyphs = []
@@ -302,8 +325,6 @@ def write_weather_temp_font() -> int:
         dr = ImageDraw.Draw(canvas)
         ox, oy = 4 - x0, 4 - y0
         dr.text((ox, oy), ch, font=font, fill=255, anchor="ls")
-        # Crop strictly from pixel grid around baseline
-        px = canvas.load()
         bits_img = canvas.crop((4, 4, 4 + gw, 4 + gh))
         bpx = bits_img.load()
 
@@ -326,7 +347,7 @@ def write_weather_temp_font() -> int:
         "#pragma once",
         "#include <Arduino_GFX_Library.h>",
         "",
-        "// Compact Century Gothic Bold font for weather numbers ('-' .. '9')",
+        "// Compact Century Gothic Bold font for weather numbers ('-' .. '9'), ~24 px cap height",
         f"const uint8_t WeatherTempFontBitmaps[{len(bitmaps)}] PROGMEM = {{",
     ]
     for off in range(0, len(bitmaps), 12):
@@ -342,7 +363,7 @@ def write_weather_temp_font() -> int:
     lines.append("")
     lines.append("const GFXfont WeatherTempFont PROGMEM = {")
     lines.append("  (uint8_t *)WeatherTempFontBitmaps, (GFXglyph *)WeatherTempFontGlyphs,")
-    lines.append(f"  0x{first:02X}, 0x{last:02X}, 56")
+    lines.append(f"  0x{first:02X}, 0x{last:02X}, 30")
     lines.append("};")
     lines.append("")
 
@@ -353,11 +374,10 @@ def write_weather_temp_font() -> int:
 
 def save_preview(sprites: list[dict]) -> None:
     os.makedirs(os.path.dirname(PREVIEW_PATH), exist_ok=True)
-    # Show all 8 sprites + 1 sample full weather card simulation (Frost -3°) in 3x3 grid
-    cw, ch = 320, 172
+    cw, ch = SCREEN_W, SCREEN_H
     grid = Image.new("RGB", (cw * 3 + 16, (ch + 20) * 3 + 8), (28, 30, 38))
     gdr = ImageDraw.Draw(grid)
-    bg_test = (8, 12, 22)  # Dark midnight blue-black test card to expose any accidental transparent holes!
+    bg_test = (8, 12, 22)
 
     for idx, sp in enumerate(sprites):
         r, c = divmod(idx, 3)
@@ -365,7 +385,6 @@ def save_preview(sprites: list[dict]) -> None:
         y0 = 4 + r * (ch + 20)
         gdr.text((x0 + 4, y0 + 2), f"{sp['sym']} ({sp['w']}x{sp['h']}, {len(sp['data'])} B)", fill=(225, 228, 240))
         card = Image.new("RGB", (cw, ch), bg_test)
-        cdr = ImageDraw.Draw(card)
         cpx = card.load()
         pal = sp["pal_rgb"]
         tw, th = sp["w"], sp["h"]
@@ -375,19 +394,18 @@ def save_preview(sprites: list[dict]) -> None:
             for px in range(tw):
                 v = indices[py * tw + px]
                 if v != 0:
-                    cpx[bx + px, by + py] = pal[v]
-        cdr.line((170, 8, 170, 164), fill=(45, 50, 68), width=1)
-        cdr.text((186, 40), "14 deg" if idx != 5 else "-3 deg", fill=(255, 255, 255))
+                    dx, dy = bx + px, by + py
+                    if 0 <= dx < cw and 0 <= dy < ch:
+                        cpx[dx, dy] = pal[v]
         grid.paste(card, (x0, y0 + 16))
 
-    # 9th panel: sample WeatherTempFont digits check
     x0 = 4 + 2 * (cw + 4)
     y0 = 4 + 2 * (ch + 20)
     gdr.text((x0 + 4, y0 + 2), "WeatherTempFont check", fill=(225, 228, 240))
     fcard = Image.new("RGB", (cw, ch), (0, 0, 0))
     fdr = ImageDraw.Draw(fcard)
-    tf = ImageFont.truetype(FONT_TTF, 68)
-    fdr.text((24, 90), "-14 / 28", font=tf, fill=(255, 255, 255), anchor="ls")
+    tf = ImageFont.truetype(resolve_font_path(), 32)
+    fdr.text((24, 100), "-12  8  26", font=tf, fill=(255, 255, 255), anchor="ls")
     grid.paste(fcard, (x0, y0 + 16))
 
     grid.save(PREVIEW_PATH)
@@ -395,19 +413,23 @@ def save_preview(sprites: list[dict]) -> None:
 
 
 def main() -> None:
-    sprites = [extract_sprite(sym, fn, mw, mh) for sym, fn, mw, mh in SPRITE_SPECS]
+    sprites = [extract_sprite(sym, fn, mw, mh, yb, mt) for sym, fn, mw, mh, yb, mt in SPRITE_SPECS]
     for sp in sprites:
         print(
             f"{sp['sym']:16s}: {sp['w']:3d}x{sp['h']:3d} @ ({sp['base_x']:2d},{sp['base_y']:2d}) "
             f"| colors={len(sp['pal565'])-1:2d} | {len(sp['data']):5d} B"
         )
     total_sprite_bytes = write_weather_sprites_header(sprites)
-    print(f"Total weather_sprites.h payload: {total_sprite_bytes} bytes ({total_sprite_bytes/1024:.1f} KB)")
-    assert total_sprite_bytes <= 95_000, f"Weather sprites exceeded 95 KB budget: {total_sprite_bytes}"
+    print(f"Total weather_sprites.h payload: {total_bytes_fmt(total_sprite_bytes)}")
+    assert total_sprite_bytes <= 180_000, f"Weather sprites exceeded 180 KB budget: {total_sprite_bytes}"
 
     font_bytes = write_weather_temp_font()
-    print(f"Wrote {FONT_HEADER} (~{font_bytes} bytes)")
+    print(f"Wrote {FONT_HEADER} (~{font_bytes} bytes) using {resolve_font_path()}")
     save_preview(sprites)
+
+
+def total_bytes_fmt(n: int) -> str:
+    return f"{n} bytes ({n/1024:.1f} KB)"
 
 
 if __name__ == "__main__":

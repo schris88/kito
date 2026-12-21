@@ -908,15 +908,15 @@ struct SchneeFlocke { float x, y, vy, ph; uint8_t r; bool vorne; };
 struct NebelWolke  { float x, y, vx; int w, h; uint8_t shade; };
 struct SternPunkt   { int16_t x, y; uint8_t ph; };
 
-RegenTropfen regenListe[28];
-SchneeFlocke schneeListe[26];
-NebelWolke   wolkeListe[5];
-SternPunkt   sternListe[22];
+RegenTropfen regenListe[34];
+SchneeFlocke schneeListe[30];
+NebelWolke   wolkeListe[6];
+SternPunkt   sternListe[28];
 bool         wetterPartikelInit = false;
 
 void initWetterPartikel() {
   if (wetterPartikelInit) return;
-  for (int i = 0; i < 28; i++) {
+  for (int i = 0; i < 34; i++) {
     regenListe[i] = {
       (float)((i * 37) % 320),
       (float)((i * 53) % 172),
@@ -925,7 +925,7 @@ void initWetterPartikel() {
       (i % 3) == 0
     };
   }
-  for (int i = 0; i < 26; i++) {
+  for (int i = 0; i < 30; i++) {
     schneeListe[i] = {
       (float)((i * 43 + 11) % 320),
       (float)((i * 61 + 7) % 172),
@@ -935,17 +935,18 @@ void initWetterPartikel() {
       (i % 4) == 0
     };
   }
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 6; i++) {
+    bool unten = (i >= 4);
     wolkeListe[i] = {
       (float)((i * 78) % 360 - 40),
-      (float)(14 + (i % 3) * 14 + (i > 2 ? 105 : 0)),
+      (float)(unten ? (154 + (i % 2) * 8) : (12 + (i % 3) * 8)),
       (0.35f + (i % 3) * 0.22f) * (i % 2 == 0 ? 1.0f : -1.0f),
-      54 + (i % 3) * 18,
+      58 + (i % 3) * 20,
       16 + (i % 2) * 6,
       (uint8_t)(85 + (i % 3) * 25)
     };
   }
-  for (int i = 0; i < 22; i++) {
+  for (int i = 0; i < 28; i++) {
     sternListe[i] = {
       (int16_t)((i * 67 + 19) % 314 + 3),
       (int16_t)((i * 41 + 13) % 162 + 5),
@@ -988,19 +989,41 @@ void zeichneEisEcke(int x0, int y0, int sx, int sy, uint16_t col) {
   gfx->drawLine(x0 + sx * 8, y0 + sy * 8, x0 + sx * 4, y0 + sy * 15, col);
 }
 
-void zeichneAnimeSonne(int cx, int cy, float t, bool klein) {
-  int rBody = klein ? 11 : 14;
-  int r1 = klein ? 15 : 19;
-  int r2 = klein ? 21 : 27;
-  uint16_t cRay = rgb(255, 200, 55);
-  uint16_t cCore = rgb(255, 232, 95);
-  for (int k = 0; k < 8; k++) {
-    float a = t * 0.7f + k * (PI * 0.25f);
-    int lenBoost = (k & 1) ? 0 : (int)roundf(2.0f * sinf(t * 4.0f + k));
-    gfx->drawLine(cx + (int)roundf(cosf(a) * r1), cy + (int)roundf(sinf(a) * r1),
-                  cx + (int)roundf(cosf(a) * (r2 + lenBoost)), cy + (int)roundf(sinf(a) * (r2 + lenBoost)), cRay);
-  }
-  gfx->fillCircle(cx, cy, rBody, cCore);
+void zeichneTmaxPille(float tmax, uint16_t border) {
+  char buf[8];
+  snprintf(buf, sizeof(buf), "%d", (int)roundf(tmax));
+
+  gfx->setFont(&WeatherTempFont);
+  gfx->setTextSize(1);
+  int16_t x1, y1;
+  uint16_t tw, th;
+  gfx->getTextBounds(buf, 0, 0, &x1, &y1, &tw, &th);
+
+  const int degR = 4;
+  const int gap = 3;
+  const int padX = 8;
+  const int ph = 36;
+  const int inset = 7;
+  int contentW = (int)tw + gap + degR * 2;
+  int pw = contentW + padX * 2;
+  int px = 320 - inset - pw;
+  int py = inset;
+
+  gfx->fillRoundRect(px, py, pw, ph, 12, rgb(14, 18, 26));
+  gfx->drawRoundRect(px, py, pw, ph, 12, border);
+  gfx->drawRoundRect(px + 1, py + 1, pw - 2, ph - 2, 11, border);
+
+  int contentX = px + (pw - contentW) / 2;
+  int baseline = py + 30;
+  gfx->setTextColor(WEISS);
+  gfx->setCursor(contentX - x1, baseline);
+  gfx->print(buf);
+
+  int degX = contentX + (int)tw + gap + degR;
+  int degY = py + 12;
+  gfx->drawCircle(degX, degY, degR, WEISS);
+  gfx->drawCircle(degX, degY, degR - 1, WEISS);
+  gfx->setFont(NULL);
 }
 
 void wetterLedTick(unsigned long jetzt) {
@@ -1008,6 +1031,7 @@ void wetterLedTick(unsigned long jetzt) {
   if (!wetterOk && wetterDemoTyp < 0) { wetterLedSet(0, 0, 0); return; }
   WetterTyp typ; float temp, tmin, tmax;
   effektiveWetterDaten(typ, temp, tmin, tmax);
+  (void)tmin;
   float t = (jetzt - wetterStartMs) * 0.001f;
   float pulse = 0.88f + 0.12f * sinf(t * 2.2f);
   switch (typ) {
@@ -1056,6 +1080,7 @@ bool wetterTick(unsigned long jetzt) {
 
   WetterTyp typ; float temp, tmin, tmax;
   effektiveWetterDaten(typ, temp, tmin, tmax);
+  (void)tmin;
   float t = (jetzt - wetterStartMs) * 0.001f;
 
   // Blitz-Timing fuer Gewitter (kurzer Doppelblitz alle ~3.2 s)
@@ -1069,42 +1094,41 @@ bool wetterTick(unsigned long jetzt) {
 
   // ----- 1. Hintergrund-Wetterebene -----
   if (typ == WX_SONNIG) {
-    zeichneAnimeSonne(28, 28, t, false);
-    for (int i = 0; i < 7; i++) {
-      float ph = fmodf(t * 0.9f + i * 0.37f, 1.0f);
+    for (int i = 0; i < 12; i++) {
+      float ph = fmodf(t * 0.9f + i * 0.29f, 1.0f);
       if (sinf(PI * ph) > 0.35f) {
         zeichneStern4(sternListe[i].x, sternListe[i].y, (sinf(PI * ph) > 0.78f) ? 3 : 2, rgb(255, 225, 110));
       }
     }
   } else if (typ == WX_HEITER) {
-    zeichneAnimeSonne(28, 28, t, true);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
       wolkeListe[i].x += fabsf(wolkeListe[i].vx) * 0.9f;
-      if (wolkeListe[i].x > 350) wolkeListe[i].x = -45;
+      if (wolkeListe[i].x > 360) wolkeListe[i].x = -55;
       zeichneMiniWolke((int)wolkeListe[i].x, (int)wolkeListe[i].y, wolkeListe[i].w, rgb(210, 220, 235));
     }
   } else if (typ == WX_BEWOELKT) {
     for (int i = 0; i < 4; i++) {
       wolkeListe[i].x += wolkeListe[i].vx * 0.85f;
-      if (wolkeListe[i].x > 355) wolkeListe[i].x = -50;
-      if (wolkeListe[i].x < -55) wolkeListe[i].x = 350;
+      if (wolkeListe[i].x > 365) wolkeListe[i].x = -60;
+      if (wolkeListe[i].x < -65) wolkeListe[i].x = 360;
       uint8_t sh = wolkeListe[i].shade;
       zeichneMiniWolke((int)wolkeListe[i].x, (int)wolkeListe[i].y, wolkeListe[i].w, rgb(sh, sh + 4, sh + 12));
     }
   } else if (typ == WX_NEBEL) {
-    for (int i = 0; i < 5; i++) {
-      float cx = 160.0f + sinf(t * (0.45f + i * 0.11f) + i * 1.4f) * (65.0f + i * 8.0f);
-      int by = 18 + i * 32;
-      int bw = 130 + (i % 3) * 38;
+    for (int i = 0; i < 6; i++) {
+      float cx = 160.0f + sinf(t * (0.45f + i * 0.11f) + i * 1.4f) * (78.0f + i * 10.0f);
+      int by = 10 + i * 26;
+      int bw = 210 + (i % 3) * 42;
       uint16_t fc = (i % 2 == 0) ? rgb(75, 92, 108) : rgb(52, 68, 82);
-      gfx->fillRoundRect((int)cx - bw / 2, by, bw, 11, 5, fc);
+      gfx->fillRoundRect((int)cx - bw / 2, by, bw, 12, 6, fc);
     }
   } else if (typ == WX_REGEN || typ == WX_GEWITTER) {
     uint16_t wolkenCol = (typ == WX_GEWITTER) ? rgb(68, 72, 92) : rgb(82, 96, 120);
-    zeichneMiniWolke(42, 16, 48, wolkenCol);
-    zeichneMiniWolke(118, 12, 54, wolkenCol);
+    zeichneMiniWolke(46, 16, 62, wolkenCol);
+    zeichneMiniWolke(148, 12, 70, wolkenCol);
+    zeichneMiniWolke(214, 18, 50, wolkenCol);
     uint16_t tropfBack = (typ == WX_GEWITTER) ? rgb(70, 145, 225) : rgb(45, 125, 210);
-    for (int i = 0; i < 28; i++) {
+    for (int i = 0; i < 34; i++) {
       regenListe[i].y += regenListe[i].vy * (typ == WX_GEWITTER ? 1.3f : 1.0f);
       regenListe[i].x -= regenListe[i].vy * 0.25f;
       if (regenListe[i].y > 176) { regenListe[i].y = -12; regenListe[i].x = (regenListe[i].x + 97); }
@@ -1117,16 +1141,19 @@ bool wetterTick(unsigned long jetzt) {
       }
     }
     if (typ == WX_GEWITTER && blitzAktiv) {
-      int bx = (wetterFrameNr % 2) ? 142 : 34;
+      int bx = (wetterFrameNr % 2) ? 156 : 72;
       uint16_t bCol = rgb(255, 245, 130);
-      gfx->drawLine(bx, 18, bx - 10, 48, bCol);
-      gfx->drawLine(bx - 10, 48, bx + 4, 48, bCol);
-      gfx->drawLine(bx + 4, 48, bx - 8, 86, bCol);
-      gfx->drawLine(bx + 1, 18, bx - 9, 48, WEISS);
+      gfx->drawLine(bx, 8, bx - 18, 46, bCol);
+      gfx->drawLine(bx - 18, 46, bx + 8, 46, bCol);
+      gfx->drawLine(bx + 8, 46, bx - 22, 98, bCol);
+      gfx->drawLine(bx - 22, 98, bx + 6, 98, bCol);
+      gfx->drawLine(bx + 6, 98, bx - 16, 148, bCol);
+      gfx->drawLine(bx + 1, 8, bx - 17, 46, WEISS);
+      gfx->drawLine(bx - 21, 98, bx - 15, 148, WEISS);
     }
   } else if (typ == WX_SCHNEE) {
     uint16_t flakeBack = rgb(165, 215, 245);
-    for (int i = 0; i < 26; i++) {
+    for (int i = 0; i < 30; i++) {
       schneeListe[i].y += schneeListe[i].vy;
       if (schneeListe[i].y > 174) schneeListe[i].y = -6;
       if (!schneeListe[i].vorne) {
@@ -1137,30 +1164,29 @@ bool wetterTick(unsigned long jetzt) {
   } else if (typ == WX_FROST) {
     uint16_t eisCol = rgb(95, 200, 255);
     zeichneEisEcke(0, 0, 1, 1, eisCol);
-    zeichneEisEcke(319, 0, -1, 1, eisCol);
     zeichneEisEcke(0, 171, 1, -1, eisCol);
     zeichneEisEcke(319, 171, -1, -1, eisCol);
-    for (int i = 0; i < 8; i++) {
-      float ph = fmodf(t * 1.1f + i * 0.27f, 1.0f);
+    for (int i = 0; i < 12; i++) {
+      float ph = fmodf(t * 1.1f + i * 0.23f, 1.0f);
       if (sinf(PI * ph) > 0.4f) {
         zeichneKristall(sternListe[i].x, sternListe[i].y, 3, rgb(180, 238, 255));
       }
     }
   } else if (typ == WX_NACHT) {
-    // Mondsichel oben links
-    gfx->fillCircle(28, 28, 13, rgb(255, 224, 115));
-    gfx->fillCircle(34, 24, 11, blitzAktiv ? rgb(14, 18, 34) : SCHWARZ);
-    for (int i = 0; i < 22; i++) {
-      float tw = 0.5f + 0.5f * sinf(t * 2.5f + sternListe[i].ph);
-      if (tw > 0.78f) zeichneStern4(sternListe[i].x, sternListe[i].y, 2, rgb(245, 245, 255));
-      else if (tw > 0.35f) gfx->drawPixel(sternListe[i].x, sternListe[i].y, rgb(160, 185, 235));
+    // Mondsichel oben links, klar getrennt von der tmax-Pille
+    gfx->fillCircle(26, 26, 14, rgb(255, 224, 115));
+    gfx->fillCircle(33, 22, 12, blitzAktiv ? rgb(14, 18, 34) : SCHWARZ);
+    for (int i = 0; i < 28; i++) {
+      float twinkle = 0.5f + 0.5f * sinf(t * 2.5f + sternListe[i].ph);
+      if (twinkle > 0.78f) zeichneStern4(sternListe[i].x, sternListe[i].y, 2, rgb(245, 245, 255));
+      else if (twinkle > 0.35f) gfx->drawPixel(sternListe[i].x, sternListe[i].y, rgb(160, 185, 235));
     }
     unsigned long stMod = (jetzt - wetterStartMs) % 4500UL;
     if (stMod < 450UL) {
       float p = stMod / 450.0f;
-      int sx = 240 - (int)(120 * p);
-      int sy = 14 + (int)(45 * p);
-      gfx->drawLine(sx, sy, sx + 14, sy - 5, rgb(255, 248, 195));
+      int sx = 188 - (int)(130 * p);
+      int sy = 52 + (int)(38 * p);
+      gfx->drawLine(sx, sy, sx + 16, sy - 6, rgb(255, 248, 195));
       gfx->fillCircle(sx, sy, 1, WEISS);
     }
   }
@@ -1188,17 +1214,22 @@ bool wetterTick(unsigned long jetzt) {
       break;
     case WX_NACHT:    sp = &WX_SPR_WOW; break;
   }
-  zeichneWeatherSprite(*sp, sp->baseX + dx, sp->baseY + dy);
+  int sx0 = sp->baseX + dx;
+  int sy0 = sp->baseY + dy;
+  zeichneWeatherSprite(*sp, sx0, sy0);
 
   // ----- 3. Leichte Vordergrund-Akzente -----
   if (typ == WX_REGEN || typ == WX_GEWITTER) {
     uint16_t tropfFront = rgb(135, 215, 255);
-    for (int i = 0; i < 28; i++) {
+    int umbrellaL = sx0 + 4;
+    int umbrellaR = sx0 + (int)sp->w - 4;
+    int umbrellaT = sy0 + 2;
+    int umbrellaB = sy0 + (int)sp->h * 38 / 100;
+    for (int i = 0; i < 34; i++) {
       if (!regenListe[i].vorne) continue;
       int x0 = (int)regenListe[i].x, y0 = (int)regenListe[i].y;
       int len = (int)regenListe[i].len;
-      // Spritz-Funken am Schirm-Dach (WX_REGEN)
-      if (typ == WX_REGEN && x0 >= 22 && x0 <= 146 && y0 >= 34 && y0 <= 56) {
+      if (typ == WX_REGEN && x0 >= umbrellaL && x0 <= umbrellaR && y0 >= umbrellaT && y0 <= umbrellaB) {
         gfx->drawPixel(x0 - 3, y0 - 2, WEISS);
         gfx->drawPixel(x0 + 3, y0 - 2, tropfFront);
         regenListe[i].y = 175;
@@ -1207,27 +1238,29 @@ bool wetterTick(unsigned long jetzt) {
       }
     }
   } else if (typ == WX_SCHNEE) {
-    for (int i = 0; i < 26; i++) {
+    for (int i = 0; i < 30; i++) {
       if (!schneeListe[i].vorne) continue;
       int fx = ((int)(schneeListe[i].x + sinf(t * 2.1f + schneeListe[i].ph) * 8.0f) + 320) % 320;
       int fy = (int)schneeListe[i].y;
       zeichneKristall(fx, fy, 3, WEISS);
     }
-    if (temp <= 0.0f) {
+    if (tmax <= 0.0f || temp <= 0.0f) {
       uint16_t eisCol = rgb(110, 215, 255);
       zeichneEisEcke(0, 0, 1, 1, eisCol);
+      zeichneEisEcke(0, 171, 1, -1, eisCol);
       zeichneEisEcke(319, 171, -1, -1, eisCol);
     }
   } else if (typ == WX_NEBEL) {
-    int mx1 = 84 + (int)roundf(sinf(t * 0.9f) * 32.0f);
-    gfx->fillRoundRect(mx1 - 45, 146, 90, 6, 3, rgb(105, 128, 142));
+    int mx1 = 160 + (int)roundf(sinf(t * 0.9f) * 48.0f);
+    gfx->fillRoundRect(mx1 - 78, 150, 156, 7, 3, rgb(105, 128, 142));
+    int mx2 = 160 + (int)roundf(sinf(t * 0.7f + 1.7f) * 56.0f);
+    gfx->fillRoundRect(mx2 - 64, 18, 128, 6, 3, rgb(88, 108, 122));
   } else if (typ == WX_FROST) {
-    // Atemwoelkchen ueber dem Schal
     float p = fmodf(t * 0.75f, 1.0f);
     if (p < 0.75f) {
       float q = p / 0.75f;
-      int ax = 98 + (int)roundf(q * 18.0f);
-      int ay = 132 - (int)roundf(q * 22.0f);
+      int ax = sx0 + (int)sp->w / 2 + (int)roundf(q * 16.0f);
+      int ay = sy0 + (int)sp->h * 78 / 100 - (int)roundf(q * 20.0f);
       uint8_t br = (uint8_t)(220 - q * 140);
       gfx->fillCircle(ax, ay, 4 + (int)(q * 4), rgb(br, br + 20, 255));
       gfx->fillCircle(ax + 6, ay - 2, 3 + (int)(q * 3), rgb(br, br + 20, 255));
@@ -1235,29 +1268,13 @@ bool wetterTick(unsigned long jetzt) {
   } else if (typ == WX_SONNIG) {
     float g = 0.5f + 0.5f * sinf(t * 4.5f);
     if (g > 0.7f) {
-      zeichneStern4(42, 62, 4, WEISS);
-      zeichneStern4(114, 62, 3, rgb(255, 235, 130));
+      int leftX = sx0 + (int)sp->w * 28 / 100;
+      int rightX = sx0 + (int)sp->w * 72 / 100;
+      int lensY = sy0 + (int)sp->h * 42 / 100;
+      zeichneStern4(leftX, lensY, 4, WEISS);
+      zeichneStern4(rightX, lensY, 3, rgb(255, 235, 130));
     }
   }
-
-  // ----- 4. Rechte Infospalte (Temperatur, Zustand, Min/Max) -----
-  // Kein fillRect: Text liegt transparent ueber der Animation (Frame wird jedes Mal neu gezeichnet).
-
-  char tbuf[12];
-  snprintf(tbuf, sizeof(tbuf), "%d", (int)roundf(temp));
-  gfx->setFont(&WeatherTempFont);
-  gfx->setTextSize(1);
-  gfx->setTextColor(WEISS);
-  int16_t tx0, ty0; uint16_t tw, th;
-  gfx->getTextBounds(tbuf, 0, 0, &tx0, &ty0, &tw, &th);
-  int tx = 180 - tx0;
-  int ty = 72;
-  gfx->setCursor(tx, ty);
-  gfx->print(tbuf);
-  int degX = tx + tx0 + (int)tw + 11;
-  int degY = 28;
-  gfx->drawCircle(degX, degY, 6, WEISS);
-  gfx->drawCircle(degX, degY, 5, WEISS);
 
   uint16_t wortCol = WEISS;
   switch (typ) {
@@ -1271,23 +1288,7 @@ bool wetterTick(unsigned long jetzt) {
     case WX_GEWITTER: wortCol = rgb(220, 170, 255); break;
     case WX_NACHT:    wortCol = rgb(175, 205, 255); break;
   }
-  gfx->setFont(&FreeSansBold12pt7b);
-  gfx->setTextSize(1);
-  gfx->setTextColor(wortCol);
-  gfx->setCursor(180, 108);
-  gfx->print(wetterTypName(typ));
-
-  gfx->setFont(NULL);
-  gfx->setTextSize(2);
-  char bMin[10], bMax[12];
-  snprintf(bMin, sizeof(bMin), "%d", (int)roundf(tmin));
-  snprintf(bMax, sizeof(bMax), "/ %d", (int)roundf(tmax));
-  gfx->setTextColor(rgb(110, 210, 255));
-  gfx->setCursor(180, 130);
-  gfx->print(bMin);
-  gfx->setTextColor(rgb(255, 175, 85));
-  gfx->setCursor(180 + (int)strlen(bMin) * 12 + 6, 130);
-  gfx->print(bMax);
+  zeichneTmaxPille(tmax, wortCol);
 
   return true;
 }
