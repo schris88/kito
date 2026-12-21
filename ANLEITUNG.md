@@ -77,4 +77,4 @@ Eine Seite, DIN A4: [kito-bedienung.pdf](kito-bedienung.pdf).
 Die Taste ist das **Ohr auf der Seite des USB-Steckers**.
 
 - **Kurzer Klick** wechselt den Bildschirm: Augen, Stundenplan, Wetter, wieder Augen.
-- **Langer Klick** (etwa eine Sekunde) wechselt in den Lesemodus und beendet ihn wieder.
+- **Langer Klick** (etwa eine Sekunde) öffnet die Spielauswahl. Dort startet ein **kurzer Klick** das Lesespiel und ein **langer Klick** das Mathespiel. Im Spiel beendet ein langer Klick die Runde.
