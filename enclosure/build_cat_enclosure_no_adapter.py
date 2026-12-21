@@ -211,12 +211,11 @@ USBC_PORT_Y_SHIFT = 0.75         # midpoint of +2.0 and -0.5; slot center usbc_c
 USBC_SLOT_Y = 6.60               # Vertical pill width
 USBC_SLOT_Z = 12.00              # Vertical pill length
 USBC_CHEEK_OUTER_X = -HEAD_W / 2.0  # -27.000 mm flat left cheek at the slot
-USBC_SHELL_OUTER_X = USBC_Y_MIN     # -20.407 mm design datum; STEP shell measures -20.401 mm
 
 # Removable left-cheek USB-C dust plug. Stem is a snug FDM fit in the 6.6 x 12.0 mm slot.
 USBC_COVER_CLEAR_MM = 0.15       # Radial clearance per side
 USBC_COVER_CHAMFER_MM = 0.40     # Lead-in on the inner stem tip
-USBC_COVER_PCB_CLEAR_MM = 0.80   # Gap from stem nose to the USB-C shell datum
+USBC_COVER_STEM_DEPTH = 4.80     # Uniform stem depth from the cheek; 0.40 mm short of the battery wall
 USBC_COVER_FLANGE_T = 1.10       # Outer lip thickness
 USBC_COVER_FLANGE_OVERLAP = 1.10 # Radial overlap beyond the slot
 USBC_COVER_HANDLE_PROJ = 5.50    # Outward pull-tab projection past the flange
@@ -609,13 +608,14 @@ def build_cat_usbc_cover() -> object:
 
     Seated coordinates: stem enters +X through the cheek, flange sits flush on the
     flat outer face at X = -27.000 mm, and the pull handle projects further -X.
-    The +Y nose is relieved to the battery-pocket wall so the plug cannot reach
-    the LiPo; the remaining nose keeps 0.80 mm from the USB-C shell datum.
+    The stem is a uniform 4.80 mm deep pill ending at X = -22.200 mm, 0.40 mm
+    short of the battery-pocket wall and ~1.80 mm short of the USB-C shell, with
+    a flat symmetrical tip and a 0.40 mm lead-in chamfer around the full perimeter.
     """
     usbc_cy, usbc_cz = usbc_slot_center()
     stem_y = USBC_SLOT_Y - 2.0 * USBC_COVER_CLEAR_MM
     stem_z = USBC_SLOT_Z - 2.0 * USBC_COVER_CLEAR_MM
-    stem_tip_x = USBC_SHELL_OUTER_X - USBC_COVER_PCB_CLEAR_MM
+    stem_tip_x = USBC_CHEEK_OUTER_X + USBC_COVER_STEM_DEPTH
     flange_y = USBC_SLOT_Y + 2.0 * USBC_COVER_FLANGE_OVERLAP
     flange_z = USBC_SLOT_Z + 2.0 * USBC_COVER_FLANGE_OVERLAP
     flange_outer_x = USBC_CHEEK_OUTER_X - USBC_COVER_FLANGE_T
@@ -626,7 +626,7 @@ def build_cat_usbc_cover() -> object:
         with BuildSketch(_usbc_cover_plane(stem_tip_x, usbc_cy, usbc_cz)):
             with Locations(Rot(0, 0, 90)):
                 SlotOverall(stem_z, stem_y)
-        extrude(amount=stem_tip_x - USBC_CHEEK_OUTER_X)
+        extrude(amount=USBC_COVER_STEM_DEPTH)
 
         with BuildSketch(_usbc_cover_plane(USBC_CHEEK_OUTER_X, usbc_cy, usbc_cz)):
             with Locations(Rot(0, 0, 90)):
@@ -660,21 +660,7 @@ def build_cat_usbc_cover() -> object:
     ]
     if tip_edges:
         part = chamfer(tip_edges, USBC_COVER_CHAMFER_MM)
-
-    # Keep the +Y nose flush with the battery-pocket wall (X = -21.80 mm).
-    battery_wall_x = -BAT_W / 2.0
-    relief_y0 = BAY_Y0 - 0.05
-    relief_y1 = usbc_cy + stem_y / 2.0 + 0.50
-    relief = Pos(
-        (stem_tip_x + battery_wall_x) / 2.0,
-        (relief_y0 + relief_y1) / 2.0,
-        usbc_cz,
-    ) * Box(
-        abs(battery_wall_x - stem_tip_x) + 0.02,
-        relief_y1 - relief_y0,
-        stem_z + 2.0,
-    )
-    return part - relief
+    return part
 
 
 def build_cat_ear_button() -> object:
@@ -985,15 +971,17 @@ def build_all(export_files: bool = True):
     usbc_cy, usbc_cz = usbc_slot_center()
     stem_y = USBC_SLOT_Y - 2.0 * USBC_COVER_CLEAR_MM
     stem_z = USBC_SLOT_Z - 2.0 * USBC_COVER_CLEAR_MM
-    stem_tip_x = USBC_SHELL_OUTER_X - USBC_COVER_PCB_CLEAR_MM
+    stem_tip_x = USBC_CHEEK_OUTER_X + USBC_COVER_STEM_DEPTH
+    battery_wall_x = -BAT_W / 2.0
     print(
         f"cat_usbc_cover seated bbox X={usbc_bb.min.X:.3f}..{usbc_bb.max.X:.3f} "
         f"Y={usbc_bb.min.Y:.3f}..{usbc_bb.max.Y:.3f} Z={usbc_bb.min.Z:.3f}..{usbc_bb.max.Z:.3f}"
     )
     print(
         f"cat_usbc_cover stem {stem_y:.2f} x {stem_z:.2f} mm pill, "
-        f"clearance {USBC_COVER_CLEAR_MM:.2f} mm/side, tip X={stem_tip_x:.3f} mm, "
-        f"cheek X={USBC_CHEEK_OUTER_X:.3f} mm, slot center Y={usbc_cy:.3f} Z={usbc_cz:.2f}"
+        f"clearance {USBC_COVER_CLEAR_MM:.2f} mm/side, depth {USBC_COVER_STEM_DEPTH:.2f} mm, "
+        f"tip X={stem_tip_x:.3f} mm, cheek X={USBC_CHEEK_OUTER_X:.3f} mm, "
+        f"battery wall X={battery_wall_x:.3f} mm, slot center Y={usbc_cy:.3f} Z={usbc_cz:.2f}"
     )
     print(
         f"cat_usbc_cover flange {USBC_SLOT_Y + 2.0 * USBC_COVER_FLANGE_OVERLAP:.2f} x "
