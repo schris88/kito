@@ -18,6 +18,7 @@ Firmware, 3D-Druckteile und Verdrahtung liegen in diesem Repo. CAD-Quelle der Ak
 - **10-Minuten-Lesespiel:** Langer Klick startet 123 deutsche Silbenwörter mit Silbenbögen. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
 - **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz = Augen → Stundenplan → Wetter. Lang (≥ 700 ms) = Lesespiel an/aus.
 - **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Werte liegen danach im NVS.
+- **WLAN-Abschaltung:** Sobald Uhrzeit/Datum (NTP) und das Open-Meteo-Wetter geladen sind, schaltet Kito das WLAN automatisch ab (`WIFI_OFF`), um Akku zu sparen. Zeit und Wetter bleiben bis zum nächsten Neustart erhalten.
 - **Kabellose Akku-Version:** `803040`-LiPo, USB-C-Laden rechts, Schiebeschalter hinten, 5-V-Boost auf das ESP32-`5V`-Pad.
 
 Bedienung zum Ausdrucken: [`kito-bedienung.pdf`](kito-bedienung.pdf).
