@@ -875,21 +875,6 @@ void zeichneMathe() {
   zeichneLeseBalken(millis());
 }
 
-void zeichnePille(int cx, int cy, const char* text, uint16_t bg, uint16_t fg) {
-  gfx->setFont(&FreeSansBold12pt7b);
-  gfx->setTextSize(1);
-  int16_t x1, y1;
-  uint16_t w, h;
-  gfx->getTextBounds(text, 0, 0, &x1, &y1, &w, &h);
-  int pw = (int)w + 16;
-  int ph = 18;
-  gfx->fillRoundRect(cx - pw / 2, cy - ph / 2, pw, ph, 8, bg);
-  gfx->setTextColor(fg);
-  gfx->setCursor(cx - (int)w / 2 - x1, cy - (int)h / 2 - y1);
-  gfx->print(text);
-  gfx->setFont(NULL);
-}
-
 void zeichneSpielKarte(int x, int y, int w, int h, uint16_t accent, uint16_t fill) {
   gfx->fillRoundRect(x, y, w, h, 14, fill);
   gfx->drawRoundRect(x, y, w, h, 14, accent);
@@ -904,15 +889,21 @@ void zeichneSpielAuswahl() {
   const int cardY = 12;
   const int leftX = 12;
   const int rightX = 166;
+  // Left stack: book 36 + gap 10 + ABC 18 + gap 12 + Lesen 18 = 94, padded evenly in 148.
+  const int stackPad = (cardH - 94) / 2;
+  const int iconCy = cardY + stackPad + 18;
+  const int abcBase = cardY + stackPad + 36 + 10 + 17;
+  const int labelBase = cardY + stackPad + 36 + 10 + 18 + 12 + 17;
 
   uint16_t blau = rgb(45, 150, 245);
   uint16_t orange = rgb(245, 145, 25);
-  uint16_t gruen = rgb(70, 210, 110);
 
   zeichneSpielKarte(leftX, cardY, cardW, cardH, blau, rgb(16, 28, 48));
   zeichneSpielKarte(rightX, cardY, cardW, cardH, orange, rgb(42, 28, 12));
 
-  iconBuch(leftX + cardW / 2, cardY + 40);
+  iconBuch(leftX + cardW / 2, iconCy);
+  iconMathe(rightX + cardW / 2, iconCy);
+
   gfx->setFont(&FreeSansBold12pt7b);
   gfx->setTextSize(1);
   gfx->setTextColor(rgb(170, 215, 255));
@@ -920,27 +911,20 @@ void zeichneSpielAuswahl() {
     int16_t ax, ay;
     uint16_t aw, ah;
     gfx->getTextBounds("ABC", 0, 0, &ax, &ay, &aw, &ah);
-    gfx->setCursor(leftX + (cardW - (int)aw) / 2 - ax, cardY + 78);
+    gfx->setCursor(leftX + (cardW - (int)aw) / 2 - ax, abcBase);
     gfx->print("ABC");
   }
 
-  iconMathe(rightX + cardW / 2, cardY + 48);
-
-  gfx->setFont(&FreeSansBold12pt7b);
-  gfx->setTextSize(1);
   gfx->setTextColor(WEISS);
   int16_t x1, y1;
   uint16_t tw, th;
   gfx->getTextBounds("Lesen", 0, 0, &x1, &y1, &tw, &th);
-  gfx->setCursor(leftX + (cardW - (int)tw) / 2 - x1, cardY + 108);
+  gfx->setCursor(leftX + (cardW - (int)tw) / 2 - x1, labelBase);
   gfx->print("Lesen");
   gfx->getTextBounds("Mathe", 0, 0, &x1, &y1, &tw, &th);
-  gfx->setCursor(rightX + (cardW - (int)tw) / 2 - x1, cardY + 108);
+  gfx->setCursor(rightX + (cardW - (int)tw) / 2 - x1, labelBase);
   gfx->print("Mathe");
   gfx->setFont(NULL);
-
-  zeichnePille(leftX + cardW / 2, cardY + cardH - 18, "kurz", blau, WEISS);
-  zeichnePille(rightX + cardW / 2, cardY + cardH - 18, "lang", gruen, rgb(12, 28, 16));
 }
 
 // ---------- Seiten ----------

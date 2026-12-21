@@ -124,39 +124,31 @@ def draw_mathe_icon(img: Image.Image, draw: ImageDraw.ImageDraw, font12: GfxFont
     font12.draw(img, cx - tw // 2, cy + 6, "1+2", WEISS)
 
 
-def draw_pill(img: Image.Image, font12: GfxFont, cx: int, cy: int, text: str, bg, fg):
-    draw = ImageDraw.Draw(img)
-    tw = font12.advance(text)
-    pw = tw + 16
-    ph = 18
-    fill_round_rect(draw, cx - pw // 2, cy - ph // 2, pw, ph, 8, bg)
-    font12.draw(img, cx - tw // 2, cy + 5, text, fg)
-
-
 def render_auswahl(font12: GfxFont) -> Image.Image:
     img = Image.new("RGB", (W, H), SCHWARZ)
     draw = ImageDraw.Draw(img)
     card_w, card_h, card_y = 142, 148, 12
     left_x, right_x = 12, 166
+    # Left stack: book 36 + gap 10 + ABC 18 + gap 12 + Lesen 18 = 94, padded evenly in 148.
+    stack_pad = (card_h - 94) // 2
+    icon_cy = card_y + stack_pad + 18
+    abc_base = card_y + stack_pad + 36 + 10 + 17
+    label_base = card_y + stack_pad + 36 + 10 + 18 + 12 + 17
     blau = rgb(45, 150, 245)
     orange = rgb(245, 145, 25)
-    gruen = rgb(70, 210, 110)
 
     fill_round_rect(draw, left_x, card_y, card_w, card_h, 14, rgb(16, 28, 48), outline=blau, width=2)
     fill_round_rect(draw, right_x, card_y, card_w, card_h, 14, rgb(42, 28, 12), outline=orange, width=2)
 
-    draw_book(draw, left_x + card_w // 2, card_y + 40)
+    draw_book(draw, left_x + card_w // 2, icon_cy)
     abc_w = font12.advance("ABC")
-    font12.draw(img, left_x + (card_w - abc_w) // 2, card_y + 78, "ABC", rgb(170, 215, 255))
-    draw_mathe_icon(img, draw, font12, right_x + card_w // 2, card_y + 48)
+    font12.draw(img, left_x + (card_w - abc_w) // 2, abc_base, "ABC", rgb(170, 215, 255))
+    draw_mathe_icon(img, draw, font12, right_x + card_w // 2, icon_cy)
 
     lesen_w = font12.advance("Lesen")
     mathe_w = font12.advance("Mathe")
-    font12.draw(img, left_x + (card_w - lesen_w) // 2, card_y + 108, "Lesen", WEISS)
-    font12.draw(img, right_x + (card_w - mathe_w) // 2, card_y + 108, "Mathe", WEISS)
-
-    draw_pill(img, font12, left_x + card_w // 2, card_y + card_h - 18, "kurz", blau, WEISS)
-    draw_pill(img, font12, right_x + card_w // 2, card_y + card_h - 18, "lang", gruen, rgb(12, 28, 16))
+    font12.draw(img, left_x + (card_w - lesen_w) // 2, label_base, "Lesen", WEISS)
+    font12.draw(img, right_x + (card_w - mathe_w) // 2, label_base, "Mathe", WEISS)
     return img
 
 
