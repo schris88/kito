@@ -4,10 +4,10 @@
 
   Standard: Kito-Augen (blinzeln, umschauen), nachts schlafende Augen
   BOOT-Taste (kurz): Augen -> Stundenplan -> Wetter -> Augen (30 s Timeout)
-  BOOT-Taste (lang >= 700 ms): Spielauswahl Deutsch / Mathe / Spiel.
+  BOOT-Taste (lang >= 700 ms): Spielauswahl (nur Symbole: Lesen / Mathe / Katzenspiel).
   Dort kurz = naechste Karte, lang = gewaehlten Modus starten.
   Lesespiel: kurz = naechstes Wort. Mathespiel: 1. kurz = Loesung, 2. kurz = naechste Aufgabe.
-  Katzenspiel: Druck springt, kurz bei Game Over startet neu, lang beendet.
+  Katzenspiel: Druck springt, kurz bei Game Over startet neu, lang (1,4 s) beendet.
   Langer Klick im Spiel beendet es. 180 s / 3 Min. Timeout. Auswahl: 15 s Timeout.
   Spielmodus: schmaler Balken oben, volle Breite, fuellt sich in 10 Minuten. Cheer-Animation darf ihn ueberdecken.
   Stundenplan Klasse 1b (ab 14 Uhr der von morgen), Wortschatz in woerter.h, Mathe in mathe.h.
@@ -125,8 +125,9 @@ unsigned long leseStart = 0;
 int leseBalkenGezeichnet = -1;
 bool seiteDirty = true;
 
-const unsigned long DEBOUNCE_MS        = 40;
-const unsigned long LONG_PRESS_MS      = 700;
+const unsigned long DEBOUNCE_MS         = 40;
+const unsigned long LONG_PRESS_MS       = 700;
+const unsigned long KATZE_EXIT_PRESS_MS = 1400;
 const unsigned long PLAN_TIMEOUT_MS    = 30000;
 const unsigned long WOERTER_TIMEOUT_MS = 180000;
 const unsigned long AUSWAHL_TIMEOUT_MS = 15000;
@@ -915,6 +916,22 @@ void zeichneSpielKarte(int x, int y, int w, int h, uint16_t accent, uint16_t fil
   }
 }
 
+void iconMatheSymbole(int cx, int cy, bool hell) {
+  uint16_t tile = hell ? rgb(245, 145, 25) : rgb(148, 86, 18);
+  uint16_t rim  = hell ? rgb(255, 214, 118) : rgb(175, 110, 42);
+  uint16_t ink  = hell ? WEISS : rgb(195, 195, 200);
+  gfx->fillRoundRect(cx - 32, cy - 28, 64, 56, 10, tile);
+  gfx->drawRoundRect(cx - 32, cy - 28, 64, 56, 10, rim);
+  // '+' top-left
+  gfx->fillRoundRect(cx - 17, cy - 21, 5, 19, 2, ink);
+  gfx->fillRoundRect(cx - 24, cy - 14, 19, 5, 2, ink);
+  // '-' top-right
+  gfx->fillRoundRect(cx + 6, cy - 14, 19, 5, 2, ink);
+  // '=' bottom-center
+  gfx->fillRoundRect(cx - 13, cy + 7, 26, 5, 2, ink);
+  gfx->fillRoundRect(cx - 13, cy + 16, 26, 5, 2, ink);
+}
+
 void zeichneSpielAuswahl() {
   gfx->fillScreen(SCHWARZ);
 
@@ -922,9 +939,6 @@ void zeichneSpielAuswahl() {
   const int cardH = 146;
   const int cardY = 13;
   const int xs[3] = { 5, 110, 215 };
-  const int iconCy = cardY + 46;
-  const int abcBase = cardY + 92;
-  const int labelBase = cardY + 124;
 
   uint16_t fillSel[3] = { rgb(28, 58, 98), rgb(92, 58, 16), rgb(18, 72, 64) };
   uint16_t fillDim[3] = { rgb(10, 18, 32), rgb(28, 18, 8), rgb(8, 24, 22) };
@@ -935,31 +949,36 @@ void zeichneSpielAuswahl() {
     zeichneSpielKarte(xs[i], cardY, cardW, cardH, accentDim[i], sel ? fillSel[i] : fillDim[i], sel);
   }
 
-  iconBuch(xs[0] + cardW / 2, iconCy);
-  iconMathe(xs[1] + cardW / 2, iconCy);
-  iconKatze(xs[2] + cardW / 2, iconCy);
-
-  gfx->setFont(&FreeSansBold12pt7b);
-  gfx->setTextSize(1);
-  gfx->setTextColor(spielWahl == 0 ? rgb(190, 225, 255) : rgb(90, 120, 150));
+  // Karte 0: Buch + Silbenboegen (kein Text)
   {
-    int16_t ax, ay;
-    uint16_t aw, ah;
-    gfx->getTextBounds("ABC", 0, 0, &ax, &ay, &aw, &ah);
-    gfx->setCursor(xs[0] + (cardW - (int)aw) / 2 - ax, abcBase);
-    gfx->print("ABC");
+    int cx = xs[0] + cardW / 2;
+    bool sel = (spielWahl == 0);
+    iconBuch(cx, 70);
+    zeichneSilbenbogen(cx - 28, cx - 3, 102, 10, sel ? SILBE_BLAU : rgb(45, 95, 145), 2);
+    zeichneSilbenbogen(cx + 3, cx + 28, 102, 10, sel ? SILBE_ROT : rgb(140, 58, 58), 2);
   }
 
-  const char* labels[3] = { "Deutsch", "Mathe", "Spiel" };
-  for (int i = 0; i < 3; i++) {
-    gfx->setTextColor(i == spielWahl ? WEISS : rgb(150, 154, 162));
-    int16_t x1, y1;
-    uint16_t tw, th;
-    gfx->getTextBounds(labels[i], 0, 0, &x1, &y1, &tw, &th);
-    gfx->setCursor(xs[i] + (cardW - (int)tw) / 2 - x1, labelBase);
-    gfx->print(labels[i]);
+  // Karte 1: Mathe-Symbole + / - / = (kein Text)
+  iconMatheSymbole(xs[1] + cardW / 2, 82, spielWahl == 1);
+
+  // Karte 2: Katze ueber Wollknaeuel (kein Text)
+  {
+    int cx = xs[2] + cardW / 2;
+    bool sel = (spielWahl == 2);
+    iconKatze(cx - 6, 70);
+    gfx->fillRoundRect(cx - 32, 112, 64, 5, 2, sel ? rgb(132, 212, 110) : rgb(56, 102, 60));
+    uint16_t wolle = sel ? rgb(245, 78, 180) : rgb(130, 56, 102);
+    uint16_t wolleD = sel ? rgb(155, 38, 110) : rgb(80, 32, 62);
+    gfx->fillCircle(cx + 18, 103, 9, wolle);
+    gfx->drawCircle(cx + 18, 103, 6, wolleD);
+    gfx->drawLine(cx + 11, 101, cx + 24, 105, wolleD);
+    gfx->drawLine(cx + 26, 105, cx + 31, 108, wolle);
   }
-  gfx->setFont(NULL);
+
+  // Kleiner goldener Auswahl-Pfeil unten an der markierten Karte
+  int px = xs[spielWahl] + cardW / 2;
+  int py = cardY + cardH - 12;
+  gfx->fillTriangle(px - 7, py + 4, px + 7, py + 4, px, py - 4, rgb(255, 214, 90));
 }
 
 // ---------- Seiten ----------
@@ -1948,7 +1967,8 @@ void loop() {
       }
     }
   }
-  if (btnStable == LOW && !btnLongHandled && jetzt - btnPressStart >= LONG_PRESS_MS) {
+  unsigned long langSchwelle = (seite == KATZENSPIEL) ? KATZE_EXIT_PRESS_MS : LONG_PRESS_MS;
+  if (btnStable == LOW && !btnLongHandled && jetzt - btnPressStart >= langSchwelle) {
     btnLongHandled = true;
     if (seite == AUGEN && istSchlafend()) {
       nachtWach = true;

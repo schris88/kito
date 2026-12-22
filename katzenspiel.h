@@ -17,13 +17,14 @@ static const int KATZE_GROUND_Y = 146;
 static const int KATZE_X = 28;
 static const int KATZE_STAND_H = 34;
 static const int KATZE_JUMP_H = 28;
-static const float KATZE_GRAVITY = 2100.0f;
-static const float KATZE_JUMP_V = -500.0f;
+static const float KATZE_GRAVITY = 2050.0f;
+static const float KATZE_JUMP_V = -520.0f;
 static const unsigned long KATZE_COYOTE_MS = 80;
 static const unsigned long KATZE_BUFFER_MS = 80;
 static const unsigned long KATZE_GO_LOCK_MS = 350;
 static const int KATZE_MAX_OBS = 5;
 static const int KATZE_BIRD_SCORE = 60;
+static const uint32_t KATZE_DAY_NIGHT_SCORE = 700;
 
 enum KatzeObsTyp : uint8_t {
   KOBS_WOLLE = 0,
@@ -95,8 +96,13 @@ static void katzeLedAus() {
 }
 
 void katzeStop() {
+  katzeSpeichereHi();
   katzeLaeuft = false;
   katzeLedAus();
+}
+
+static bool katzeIstNacht() {
+  return ((katzeScore / KATZE_DAY_NIGHT_SCORE) & 1u) == 1u;
 }
 
 static void katzeResetLauf(unsigned long jetzt) {
@@ -172,7 +178,7 @@ static void katzeSpawn(float x) {
   r ^= r << 7;
   if (katzeScore >= (uint32_t)KATZE_BIRD_SCORE && (r % 5u) == 0) {
     typ = ((r >> 3) & 1u) ? KOBS_VOGEL_HOCH : KOBS_VOGEL_TIEF;
-  } else if (katzeScore >= 80 && (r % 7u) == 0) {
+  } else if (katzeScore >= 120 && (r % 7u) == 0) {
     typ = KOBS_WOLLE_ZWEI;
   } else if ((r % 4u) == 0) {
     typ = KOBS_WOLLE_GROSS;
@@ -183,8 +189,8 @@ static void katzeSpawn(float x) {
   katzeObs[slot].farbe = (uint8_t)(r % 4u);
   katzeObs[slot].aktiv = true;
 
-  float gap = 168.0f + (float)((r >> 5) % 70u);
-  if (katzeScore < 40) gap += 36.0f;
+  float gap = 155.0f + katzeSpeed * 0.35f + (float)((r >> 5) % 65u);
+  if (katzeScore < 40) gap += 30.0f;
   if (typ == KOBS_WOLLE_ZWEI) gap += 18.0f;
   katzeSpawnX = x + gap;
 }
@@ -209,11 +215,11 @@ static void katzeHitboxObs(const KatzeObs &o, int &x, int &y, int &w, int &h) {
     case KOBS_WOLLE_GROSS:
       x = ox + 4; y = KATZE_GROUND_Y - 24; w = 22; h = 22; break;
     case KOBS_WOLLE_ZWEI:
-      x = ox + 4; y = KATZE_GROUND_Y - 20; w = 38; h = 18; break;
+      x = ox + 4; y = KATZE_GROUND_Y - 18; w = 28; h = 16; break;
     case KOBS_VOGEL_TIEF:
-      x = ox + 4; y = KATZE_GROUND_Y - 30; w = 24; h = 16; break;
+      x = ox + 5; y = KATZE_GROUND_Y - 30; w = 24; h = 16; break;
     default:
-      x = ox + 4; y = 30; w = 24; h = 14; break;
+      x = ox + 5; y = 66; w = 24; h = 14; break;
   }
 }
 
@@ -236,12 +242,38 @@ static void katzeKollision(unsigned long jetzt) {
   }
 }
 
-static void katzeZeichneHimmel() {
-  gfx->fillRect(0, 0, KATZE_W, 58, katzeRgb(16, 28, 62));
-  gfx->fillRect(0, 58, KATZE_W, 44, katzeRgb(28, 52, 96));
-  gfx->fillRect(0, 102, KATZE_W, 44, katzeRgb(46, 82, 122));
-  gfx->fillCircle(278, 28, 11, katzeRgb(255, 236, 170));
-  gfx->fillCircle(282, 25, 9, katzeRgb(28, 52, 96));
+static void katzeZeichneHimmel(unsigned long jetzt, bool nacht) {
+  if (nacht) {
+    uint16_t top = katzeRgb(16, 28, 62);
+    gfx->fillRect(0, 0, KATZE_W, 58, top);
+    gfx->fillRect(0, 58, KATZE_W, 44, katzeRgb(28, 52, 96));
+    gfx->fillRect(0, 102, KATZE_W, 44, katzeRgb(46, 82, 122));
+    // Dezente funkelnde Sterne
+    static const int16_t sx[8] = { 26, 74, 118, 162, 198, 232, 304, 145 };
+    static const int16_t sy[8] = { 18, 40, 22, 34, 16, 44, 52, 68 };
+    for (int i = 0; i < 8; i++) {
+      bool hell = (((jetzt / 350) + i) % 3) != 0;
+      gfx->drawPixel(sx[i], sy[i], hell ? katzeRgb(240, 245, 255) : katzeRgb(130, 152, 195));
+    }
+    // Saubere Mondsichel (Ausschnitt exakt in oberer Himmelsfarbe)
+    gfx->fillCircle(278, 28, 11, katzeRgb(255, 236, 170));
+    gfx->fillCircle(283, 24, 9, top);
+  } else {
+    gfx->fillRect(0, 0, KATZE_W, 58, katzeRgb(68, 152, 224));
+    gfx->fillRect(0, 58, KATZE_W, 44, katzeRgb(104, 182, 238));
+    gfx->fillRect(0, 102, KATZE_W, 44, katzeRgb(154, 212, 246));
+    // Freundliche Sonne mit Strahlen
+    uint16_t strahl = katzeRgb(255, 224, 105);
+    for (int k = 0; k < 8; k++) {
+      float a = k * 0.785398f + (float)(jetzt % 8000UL) * 0.00025f;
+      int x1 = 278 + (int)roundf(cosf(a) * 14.0f);
+      int y1 = 28 + (int)roundf(sinf(a) * 14.0f);
+      int x2 = 278 + (int)roundf(cosf(a) * 18.0f);
+      int y2 = 28 + (int)roundf(sinf(a) * 18.0f);
+      gfx->drawLine(x1, y1, x2, y2, strahl);
+    }
+    gfx->fillCircle(278, 28, 11, katzeRgb(255, 234, 100));
+  }
 }
 
 static void katzeZeichneWolke(int x, int y, uint16_t c) {
@@ -340,67 +372,74 @@ static void katzeZeichneVogel(int x, int y, bool fluegelHoch) {
   uint16_t leib = katzeRgb(58, 66, 86);
   uint16_t fluegel = katzeRgb(150, 164, 190);
   uint16_t schnabel = katzeRgb(255, 186, 60);
-  gfx->fillRoundRect(x + 6, y + 7, 18, 9, 4, leib);
-  gfx->fillCircle(x + 23, y + 10, 5, leib);
-  gfx->fillTriangle(x + 27, y + 10, x + 34, y + 11, x + 27, y + 13, schnabel);
-  gfx->fillCircle(x + 24, y + 9, 1, WEISS);
-  gfx->fillTriangle(x + 4, y + 10, x + 8, y + 8, x + 8, y + 13, leib);
+  // Vogel schaut nach LINKS (fliegt auf die Katze zu)
+  gfx->fillRoundRect(x + 11, y + 7, 18, 9, 4, leib);
+  gfx->fillCircle(x + 11, y + 10, 5, leib);
+  gfx->fillTriangle(x + 7, y + 10, x, y + 11, x + 7, y + 13, schnabel);
+  gfx->fillCircle(x + 10, y + 9, 1, WEISS);
+  gfx->fillTriangle(x + 32, y + 10, x + 27, y + 8, x + 27, y + 13, leib);
   if (fluegelHoch) {
-    gfx->fillTriangle(x + 8, y + 9, x + 20, y + 9, x + 13, y - 4, fluegel);
-    gfx->fillTriangle(x + 10, y + 9, x + 18, y + 9, x + 13, y - 1, katzeRgb(190, 200, 220));
+    gfx->fillTriangle(x + 14, y + 9, x + 26, y + 9, x + 21, y - 4, fluegel);
+    gfx->fillTriangle(x + 16, y + 9, x + 24, y + 9, x + 21, y - 1, katzeRgb(190, 200, 220));
   } else {
-    gfx->fillTriangle(x + 8, y + 12, x + 20, y + 12, x + 13, y + 22, fluegel);
-    gfx->fillTriangle(x + 10, y + 12, x + 18, y + 12, x + 13, y + 19, katzeRgb(190, 200, 220));
+    gfx->fillTriangle(x + 14, y + 12, x + 26, y + 12, x + 21, y + 22, fluegel);
+    gfx->fillTriangle(x + 16, y + 12, x + 24, y + 12, x + 21, y + 19, katzeRgb(190, 200, 220));
   }
 }
 
-static void katzeZeichneZahl(int x, int y, const char *prefix, uint32_t n) {
+static void katzeZeichneZahl(int x, int y, const char *prefix, uint32_t n, uint16_t farbe) {
   char buf[16];
   snprintf(buf, sizeof(buf), "%s%05lu", prefix, (unsigned long)n);
   gfx->setFont(NULL);
   gfx->setTextSize(1);
-  gfx->setTextColor(katzeRgb(230, 236, 245));
+  gfx->setTextColor(farbe);
   gfx->setCursor(x, y);
   gfx->print(buf);
 }
 
-static void katzeZeichneHud() {
-  katzeZeichneZahl(214, 6, "HI ", katzeHi);
-  katzeZeichneZahl(268, 6, "", katzeScore);
+static void katzeZeichneHud(unsigned long jetzt, bool nacht) {
+  uint16_t basis = nacht ? katzeRgb(230, 236, 245) : katzeRgb(24, 38, 58);
+  bool feier = (katzeLedFlashArt == 1 && jetzt < katzeLedFlashBis && (((jetzt / 90) & 1) == 0));
+  katzeZeichneZahl(210, 6, "HI ", katzeHi, basis);
+  katzeZeichneZahl(270, 6, "", katzeScore, feier ? katzeRgb(255, 220, 60) : basis);
 }
 
 static void katzeZeichneGameOver() {
-  gfx->fillRoundRect(70, 48, 180, 78, 10, katzeRgb(18, 22, 36));
-  gfx->drawRoundRect(70, 48, 180, 78, 10, katzeRgb(255, 214, 90));
-  gfx->drawRoundRect(71, 49, 178, 76, 9, katzeRgb(255, 214, 90));
-  gfx->setFont(&FreeSansBold12pt7b);
-  gfx->setTextSize(1);
-  gfx->setTextColor(WEISS);
-  int16_t x1, y1;
-  uint16_t tw, th;
-  gfx->getTextBounds("GAME OVER", 0, 0, &x1, &y1, &tw, &th);
-  gfx->setCursor(160 - (int)tw / 2 - x1, 70);
-  gfx->print("GAME OVER");
+  gfx->fillRoundRect(74, 42, 172, 88, 12, katzeRgb(18, 22, 36));
+  gfx->drawRoundRect(74, 42, 172, 88, 12, katzeRgb(255, 214, 90));
+  gfx->drawRoundRect(75, 43, 170, 86, 11, katzeRgb(255, 214, 90));
+  // Mini-Krone statt Text
+  uint16_t gold = katzeRgb(255, 214, 72);
+  gfx->fillRect(148, 60, 24, 5, gold);
+  gfx->fillTriangle(148, 60, 146, 51, 154, 58, gold);
+  gfx->fillTriangle(155, 60, 160, 49, 165, 60, gold);
+  gfx->fillTriangle(166, 58, 174, 51, 172, 60, gold);
+  // Numerische Punkte / Highscore
   gfx->setFont(NULL);
-  char buf[24];
+  gfx->setTextSize(1);
+  char buf[28];
   snprintf(buf, sizeof(buf), "%05lu   HI %05lu", (unsigned long)katzeScore, (unsigned long)katzeHi);
-  gfx->setTextColor(katzeRgb(200, 214, 230));
-  gfx->setCursor(92, 82);
+  gfx->setTextColor(katzeRgb(220, 232, 245));
+  gfx->setCursor(160 - (int)strlen(buf) * 3, 73);
   gfx->print(buf);
-  // play-again triangle in a circle
-  gfx->fillCircle(160, 108, 10, katzeRgb(70, 210, 120));
-  gfx->fillTriangle(156, 102, 156, 114, 167, 108, WEISS);
+  // Grosser gruener Play-Button
+  gfx->fillCircle(160, 104, 15, katzeRgb(64, 208, 118));
+  gfx->drawCircle(160, 104, 15, WEISS);
+  gfx->fillTriangle(155, 96, 155, 112, 169, 104, WEISS);
 }
 
 static void katzeZeichneSzene(unsigned long jetzt) {
-  katzeZeichneHimmel();
-  uint16_t wolke = katzeRgb(168, 196, 220);
+  bool nacht = katzeIstNacht();
+  katzeZeichneHimmel(jetzt, nacht);
+  uint16_t w1 = nacht ? katzeRgb(168, 196, 220) : katzeRgb(246, 250, 255);
+  uint16_t w2 = nacht ? katzeRgb(140, 172, 204) : katzeRgb(220, 238, 252);
+  uint16_t w3 = nacht ? katzeRgb(188, 210, 228) : katzeRgb(255, 255, 255);
   int c1 = 320 - ((int)(katzeScroll * 0.25f) % 380);
   int c2 = 320 - ((int)(katzeScroll * 0.18f + 140) % 400);
   int c3 = 320 - ((int)(katzeScroll * 0.32f + 250) % 420);
-  katzeZeichneWolke(c1, 36, wolke);
-  katzeZeichneWolke(c2, 54, katzeRgb(140, 172, 204));
-  katzeZeichneWolke(c3, 28, katzeRgb(188, 210, 228));
+  katzeZeichneWolke(c1, 36, w1);
+  katzeZeichneWolke(c2, 54, w2);
+  katzeZeichneWolke(c3, 28, w3);
   katzeZeichneBoden();
 
   bool fluegelHoch = ((jetzt / 140) & 1) == 0;
@@ -416,21 +455,21 @@ static void katzeZeichneSzene(unsigned long jetzt) {
         katzeZeichneWolle(ox + 14, KATZE_GROUND_Y - 14, 13, col);
         break;
       case KOBS_WOLLE_ZWEI:
-        katzeZeichneWolle(ox + 11, KATZE_GROUND_Y - 11, 10, col);
-        katzeZeichneWolle(ox + 31, KATZE_GROUND_Y - 12, 11, katzeWollFarbe(katzeObs[i].farbe + 1));
+        katzeZeichneWolle(ox + 10, KATZE_GROUND_Y - 10, 9, col);
+        katzeZeichneWolle(ox + 26, KATZE_GROUND_Y - 10, 9, katzeWollFarbe(katzeObs[i].farbe + 1));
         break;
       case KOBS_VOGEL_TIEF:
         katzeZeichneVogel(ox, KATZE_GROUND_Y - 32, fluegelHoch);
         break;
       default:
-        katzeZeichneVogel(ox, 26, fluegelHoch);
+        katzeZeichneVogel(ox, 62, fluegelHoch);
         break;
     }
   }
 
   bool sprung = !katzeAmBoden && !katzeGameOver;
   katzeZeichneKatzeFigur(KATZE_X, (int)katzeY, sprung, katzeGameOver, katzeLaufFrame);
-  katzeZeichneHud();
+  katzeZeichneHud(jetzt, nacht);
   if (katzeGameOver) katzeZeichneGameOver();
 }
 
