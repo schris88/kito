@@ -1894,7 +1894,8 @@ void loop() {
     btnLastRaw = raw;
     btnLastChange = jetzt;
   }
-  if (jetzt - btnLastChange >= DEBOUNCE_MS && raw != btnStable) {
+  unsigned long entprellMs = (seite == KATZENSPIEL) ? 15 : DEBOUNCE_MS;
+  if (jetzt - btnLastChange >= entprellMs && raw != btnStable) {
     btnStable = raw;
     if (btnStable == LOW) {
       btnPressStart = jetzt;

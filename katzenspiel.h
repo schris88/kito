@@ -17,8 +17,8 @@ static const int KATZE_GROUND_Y = 146;
 static const int KATZE_X = 28;
 static const int KATZE_STAND_H = 34;
 static const int KATZE_JUMP_H = 28;
-static const float KATZE_GRAVITY = 2050.0f;
-static const float KATZE_JUMP_V = -520.0f;
+static const float KATZE_GRAVITY = 1380.0f;
+static const float KATZE_JUMP_V = -460.0f;
 static const unsigned long KATZE_COYOTE_MS = 80;
 static const unsigned long KATZE_BUFFER_MS = 80;
 static const unsigned long KATZE_GO_LOCK_MS = 350;
@@ -53,7 +53,7 @@ static unsigned long katzeGameOverMs = 0;
 static unsigned long katzeLedFlashBis = 0;
 static uint8_t katzeLedFlashArt = 0;  // 0 none, 1 celebrate, 2 hit
 static float katzeScroll = 0;
-static float katzeSpeed = 92.0f;
+static float katzeSpeed = 125.0f;
 static uint32_t katzeScore = 0;
 static uint32_t katzeHi = 0;
 static uint32_t katzeNaechsteFeier = 100;
@@ -117,7 +117,7 @@ static void katzeResetLauf(unsigned long jetzt) {
   katzeLedFlashBis = 0;
   katzeLedFlashArt = 0;
   katzeScroll = 0;
-  katzeSpeed = 92.0f;
+  katzeSpeed = 125.0f;
   katzeScore = 0;
   katzeNaechsteFeier = 100;
   katzeGameOver = false;
@@ -176,7 +176,9 @@ static void katzeSpawn(float x) {
   uint8_t typ = KOBS_WOLLE;
   uint32_t r = (uint32_t)(katzeScore * 17u + (uint32_t)x * 13u + (uint32_t)millis());
   r ^= r << 7;
-  if (katzeScore >= (uint32_t)KATZE_BIRD_SCORE && (r % 5u) == 0) {
+  if (katzeScore < 15) {
+    typ = KOBS_WOLLE;
+  } else if (katzeScore >= (uint32_t)KATZE_BIRD_SCORE && (r % 5u) == 0) {
     typ = ((r >> 3) & 1u) ? KOBS_VOGEL_HOCH : KOBS_VOGEL_TIEF;
   } else if (katzeScore >= 120 && (r % 7u) == 0) {
     typ = KOBS_WOLLE_ZWEI;
@@ -189,9 +191,9 @@ static void katzeSpawn(float x) {
   katzeObs[slot].farbe = (uint8_t)(r % 4u);
   katzeObs[slot].aktiv = true;
 
-  float gap = 155.0f + katzeSpeed * 0.35f + (float)((r >> 5) % 65u);
+  float gap = 145.0f + katzeSpeed * 0.65f + (float)((r >> 5) % 85u);
   if (katzeScore < 40) gap += 30.0f;
-  if (typ == KOBS_WOLLE_ZWEI) gap += 18.0f;
+  if (typ == KOBS_WOLLE_ZWEI) gap += 22.0f;
   katzeSpawnX = x + gap;
 }
 
@@ -201,25 +203,25 @@ static bool katzeAabb(int ax, int ay, int aw, int ah, int bx, int by, int bw, in
 
 static void katzeHitboxKatze(int &x, int &y, int &w, int &h) {
   int kh = katzeKatzeH();
-  x = KATZE_X + 7;
-  y = (int)katzeY + 6;
-  w = 22;
-  h = kh - 9;
+  x = KATZE_X + 9;
+  y = (int)katzeY + 7;
+  w = 18;
+  h = kh - 10;
 }
 
 static void katzeHitboxObs(const KatzeObs &o, int &x, int &y, int &w, int &h) {
   int ox = (int)o.x;
   switch (o.typ) {
     case KOBS_WOLLE:
-      x = ox + 4; y = KATZE_GROUND_Y - 18; w = 16; h = 16; break;
+      x = ox + 5; y = KATZE_GROUND_Y - 15; w = 13; h = 13; break;
     case KOBS_WOLLE_GROSS:
-      x = ox + 4; y = KATZE_GROUND_Y - 24; w = 22; h = 22; break;
+      x = ox + 6; y = KATZE_GROUND_Y - 21; w = 18; h = 19; break;
     case KOBS_WOLLE_ZWEI:
-      x = ox + 4; y = KATZE_GROUND_Y - 18; w = 28; h = 16; break;
+      x = ox + 5; y = KATZE_GROUND_Y - 16; w = 26; h = 14; break;
     case KOBS_VOGEL_TIEF:
-      x = ox + 5; y = KATZE_GROUND_Y - 30; w = 24; h = 16; break;
+      x = ox + 6; y = KATZE_GROUND_Y - 28; w = 20; h = 14; break;
     default:
-      x = ox + 5; y = 66; w = 24; h = 14; break;
+      x = ox + 6; y = 64; w = 20; h = 14; break;
   }
 }
 
@@ -462,7 +464,7 @@ static void katzeZeichneSzene(unsigned long jetzt) {
         katzeZeichneVogel(ox, KATZE_GROUND_Y - 32, fluegelHoch);
         break;
       default:
-        katzeZeichneVogel(ox, 62, fluegelHoch);
+        katzeZeichneVogel(ox, 60, fluegelHoch);
         break;
     }
   }
@@ -506,8 +508,8 @@ bool katzeTick(unsigned long jetzt) {
   katzeLetzteMs = jetzt;
 
   if (!katzeGameOver) {
-    katzeSpeed = 92.0f + (float)katzeScore * 0.22f;
-    if (katzeSpeed > 188.0f) katzeSpeed = 188.0f;
+    katzeSpeed = 125.0f + (float)katzeScore * 0.22f;
+    if (katzeSpeed > 220.0f) katzeSpeed = 220.0f;
     katzeScroll += katzeSpeed * dt;
     katzeScore = (uint32_t)(katzeScroll / 8.0f);
 
