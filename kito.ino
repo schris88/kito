@@ -1,11 +1,13 @@
 /*
-  ESP32-C6 Kito – Augen, Stundenplan, Wetter, Lesespiel, Mathespiel
+  ESP32-C6 Kito – Augen, Stundenplan, Wetter, Lesespiel, Mathespiel, Katzenspiel
   Board: Waveshare ESP32-C6-LCD-1.47 (Rotation 3 = 180° fuer Katzengehaeuse)
 
   Standard: Kito-Augen (blinzeln, umschauen), nachts schlafende Augen
   BOOT-Taste (kurz): Augen -> Stundenplan -> Wetter -> Augen (30 s Timeout)
-  BOOT-Taste (lang >= 700 ms): Spielauswahl. Dort kurz = Lesespiel, lang = Mathespiel.
+  BOOT-Taste (lang >= 700 ms): Spielauswahl Deutsch / Mathe / Spiel.
+  Dort kurz = naechste Karte, lang = gewaehlten Modus starten.
   Lesespiel: kurz = naechstes Wort. Mathespiel: 1. kurz = Loesung, 2. kurz = naechste Aufgabe.
+  Katzenspiel: Druck springt, kurz bei Game Over startet neu, lang beendet.
   Langer Klick im Spiel beendet es. 180 s / 3 Min. Timeout. Auswahl: 15 s Timeout.
   Spielmodus: schmaler Balken oben, volle Breite, fuellt sich in 10 Minuten. Cheer-Animation darf ihn ueberdecken.
   Stundenplan Klasse 1b (ab 14 Uhr der von morgen), Wortschatz in woerter.h, Mathe in mathe.h.
@@ -63,7 +65,7 @@ const float ORT_LAT  = 48.919820;
 const float ORT_LON  = 9.114780;
 
 enum Fach { LEER, SPORT, DEUTSCH, MUSIK, MATHE, KUNST, SACHKUNDE, RELIGION, ESSEN };
-enum Seite { AUGEN, PLAN, WETTER, LESESPIEL, MATHESPIEL, SPIEL_AUSWAHL };
+enum Seite { AUGEN, PLAN, WETTER, LESESPIEL, MATHESPIEL, SPIEL_AUSWAHL, KATZENSPIEL };
 enum WetterTyp {
   WX_SONNIG, WX_HEITER, WX_BEWOELKT, WX_NEBEL,
   WX_REGEN, WX_SCHNEE, WX_FROST, WX_GEWITTER, WX_NACHT
@@ -112,9 +114,12 @@ const uint16_t GRAU    = rgb(150, 150, 160);
 const uint16_t GELB    = rgb(255, 200, 40);
 const uint16_t BLAU    = rgb(80, 150, 255);
 
+#include "katzenspiel.h"
+
 const char* TAGE[7] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
 
 Seite seite = AUGEN;
+int spielWahl = 0;  // 0 Deutsch, 1 Mathe, 2 Spiel
 unsigned long seiteSeit = 0;
 unsigned long leseStart = 0;
 int leseBalkenGezeichnet = -1;
@@ -280,6 +285,27 @@ void iconNote(int cx, int cy) {
   gfx->fillRect(cx + 18, cy - 23, 5, 32, c);
   gfx->fillTriangle(cx - 8, cy - 19, cx + 23, cy - 23, cx + 23, cy - 15, c);
   gfx->fillTriangle(cx - 8, cy - 19, cx + 23, cy - 15, cx - 8, cy - 11, c);
+}
+
+void iconKatze(int cx, int cy) {
+  uint16_t fell = rgb(255, 168, 72);
+  uint16_t dunkel = rgb(214, 112, 36);
+  uint16_t rosa = rgb(255, 140, 150);
+  gfx->drawLine(cx - 18, cy + 6, cx - 26, cy - 2, dunkel);
+  gfx->fillCircle(cx - 26, cy - 3, 3, fell);
+  gfx->fillRoundRect(cx - 16, cy - 4, 24, 18, 7, fell);
+  gfx->fillCircle(cx + 10, cy - 2, 11, fell);
+  gfx->fillTriangle(cx + 1, cy - 8, cx + 6, cy - 20, cx + 10, cy - 8, fell);
+  gfx->fillTriangle(cx + 12, cy - 8, cx + 18, cy - 20, cx + 20, cy - 7, fell);
+  gfx->fillTriangle(cx + 4, cy - 9, cx + 6, cy - 16, cx + 8, cy - 9, rosa);
+  gfx->fillTriangle(cx + 14, cy - 9, cx + 17, cy - 16, cx + 18, cy - 8, rosa);
+  gfx->fillCircle(cx + 6, cy - 3, 2, WEISS);
+  gfx->fillCircle(cx + 14, cy - 3, 2, WEISS);
+  gfx->fillCircle(cx + 6, cy - 3, 1, rgb(40, 36, 48));
+  gfx->fillCircle(cx + 14, cy - 3, 1, rgb(40, 36, 48));
+  gfx->fillCircle(cx + 10, cy + 2, 1, rosa);
+  gfx->fillRoundRect(cx - 12, cy + 12, 6, 8, 2, dunkel);
+  gfx->fillRoundRect(cx + 2, cy + 12, 6, 8, 2, dunkel);
 }
 
 void iconMathe(int cx, int cy) {
@@ -875,55 +901,64 @@ void zeichneMathe() {
   zeichneLeseBalken(millis());
 }
 
-void zeichneSpielKarte(int x, int y, int w, int h, uint16_t accent, uint16_t fill) {
-  gfx->fillRoundRect(x, y, w, h, 14, fill);
-  gfx->drawRoundRect(x, y, w, h, 14, accent);
-  gfx->drawRoundRect(x + 1, y + 1, w - 2, h - 2, 13, accent);
+void zeichneSpielKarte(int x, int y, int w, int h, uint16_t accent, uint16_t fill, bool gewaehlt) {
+  if (gewaehlt) {
+    gfx->drawRoundRect(x - 3, y - 3, w + 6, h + 6, 16, rgb(255, 214, 90));
+    gfx->drawRoundRect(x - 2, y - 2, w + 4, h + 4, 15, WEISS);
+    gfx->fillRoundRect(x, y, w, h, 14, fill);
+    gfx->drawRoundRect(x, y, w, h, 14, WEISS);
+    gfx->drawRoundRect(x + 1, y + 1, w - 2, h - 2, 13, rgb(255, 230, 140));
+    gfx->drawRoundRect(x + 2, y + 2, w - 4, h - 4, 12, WEISS);
+  } else {
+    gfx->fillRoundRect(x, y, w, h, 14, fill);
+    gfx->drawRoundRect(x, y, w, h, 14, accent);
+  }
 }
 
 void zeichneSpielAuswahl() {
   gfx->fillScreen(SCHWARZ);
 
-  const int cardW = 142;
-  const int cardH = 148;
-  const int cardY = 12;
-  const int leftX = 12;
-  const int rightX = 166;
-  // Left stack: book 36 + gap 10 + ABC 18 + gap 12 + Lesen 18 = 94, padded evenly in 148.
-  const int stackPad = (cardH - 94) / 2;
-  const int iconCy = cardY + stackPad + 18;
-  const int abcBase = cardY + stackPad + 36 + 10 + 17;
-  const int labelBase = cardY + stackPad + 36 + 10 + 18 + 12 + 17;
+  const int cardW = 100;
+  const int cardH = 146;
+  const int cardY = 13;
+  const int xs[3] = { 5, 110, 215 };
+  const int iconCy = cardY + 46;
+  const int abcBase = cardY + 92;
+  const int labelBase = cardY + 124;
 
-  uint16_t blau = rgb(45, 150, 245);
-  uint16_t orange = rgb(245, 145, 25);
+  uint16_t fillSel[3] = { rgb(28, 58, 98), rgb(92, 58, 16), rgb(18, 72, 64) };
+  uint16_t fillDim[3] = { rgb(10, 18, 32), rgb(28, 18, 8), rgb(8, 24, 22) };
+  uint16_t accentDim[3] = { rgb(28, 78, 128), rgb(128, 78, 18), rgb(24, 96, 86) };
 
-  zeichneSpielKarte(leftX, cardY, cardW, cardH, blau, rgb(16, 28, 48));
-  zeichneSpielKarte(rightX, cardY, cardW, cardH, orange, rgb(42, 28, 12));
+  for (int i = 0; i < 3; i++) {
+    bool sel = (i == spielWahl);
+    zeichneSpielKarte(xs[i], cardY, cardW, cardH, accentDim[i], sel ? fillSel[i] : fillDim[i], sel);
+  }
 
-  iconBuch(leftX + cardW / 2, iconCy);
-  iconMathe(rightX + cardW / 2, iconCy);
+  iconBuch(xs[0] + cardW / 2, iconCy);
+  iconMathe(xs[1] + cardW / 2, iconCy);
+  iconKatze(xs[2] + cardW / 2, iconCy);
 
   gfx->setFont(&FreeSansBold12pt7b);
   gfx->setTextSize(1);
-  gfx->setTextColor(rgb(170, 215, 255));
+  gfx->setTextColor(spielWahl == 0 ? rgb(190, 225, 255) : rgb(90, 120, 150));
   {
     int16_t ax, ay;
     uint16_t aw, ah;
     gfx->getTextBounds("ABC", 0, 0, &ax, &ay, &aw, &ah);
-    gfx->setCursor(leftX + (cardW - (int)aw) / 2 - ax, abcBase);
+    gfx->setCursor(xs[0] + (cardW - (int)aw) / 2 - ax, abcBase);
     gfx->print("ABC");
   }
 
-  gfx->setTextColor(WEISS);
-  int16_t x1, y1;
-  uint16_t tw, th;
-  gfx->getTextBounds("Lesen", 0, 0, &x1, &y1, &tw, &th);
-  gfx->setCursor(leftX + (cardW - (int)tw) / 2 - x1, labelBase);
-  gfx->print("Lesen");
-  gfx->getTextBounds("Mathe", 0, 0, &x1, &y1, &tw, &th);
-  gfx->setCursor(rightX + (cardW - (int)tw) / 2 - x1, labelBase);
-  gfx->print("Mathe");
+  const char* labels[3] = { "Deutsch", "Mathe", "Spiel" };
+  for (int i = 0; i < 3; i++) {
+    gfx->setTextColor(i == spielWahl ? WEISS : rgb(150, 154, 162));
+    int16_t x1, y1;
+    uint16_t tw, th;
+    gfx->getTextBounds(labels[i], 0, 0, &x1, &y1, &tw, &th);
+    gfx->setCursor(xs[i] + (cardW - (int)tw) / 2 - x1, labelBase);
+    gfx->print(labels[i]);
+  }
   gfx->setFont(NULL);
 }
 
@@ -1530,7 +1565,9 @@ void serialTick(unsigned long jetzt) {
 
 void seiteWechseln(int s) {
   bool warSpielMitErfolg = (seite == LESESPIEL && woerterGelesen > 0) ||
-                           (seite == MATHESPIEL && matheGeloest > 0);
+                           (seite == MATHESPIEL && matheGeloest > 0) ||
+                           (seite == KATZENSPIEL);
+  if (seite == KATZENSPIEL) katzeStop();
   seite = (Seite)s;
   seiteSeit = millis();
   if (istNacht() && nachtWach) nachtWachSeit = seiteSeit;
@@ -1544,6 +1581,7 @@ void seiteWechseln(int s) {
     wetterStart(seiteSeit);
   }
   if (seite == AUGEN) starteKito(warSpielMitErfolg ? "happy" : KITO_IDLE);
+  if (seite == SPIEL_AUSWAHL) spielWahl = 0;
   if (seite == LESESPIEL) {
     leseStart = seiteSeit;
     leseBalkenGezeichnet = -1;
@@ -1559,6 +1597,12 @@ void seiteWechseln(int s) {
     matheDeckLen = 0;
     mathePos = 0;
     naechsteMatheAufgabe();
+  } else if (seite == KATZENSPIEL) {
+    woerterGelesen = 0;
+    matheGeloest = 0;
+    matheAufgedeckt = false;
+    stoppeRegenbogen();
+    katzeStart();
   } else {
     woerterGelesen = 0;
     matheGeloest = 0;
@@ -1836,8 +1880,18 @@ void loop() {
     if (btnStable == LOW) {
       btnPressStart = jetzt;
       btnLongHandled = false;
+      if (seite == KATZENSPIEL) {
+        if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
+        katzePressDown(jetzt);
+        seiteSeit = jetzt;
+      }
     } else if (!btnLongHandled) {
-      if (seite == LESESPIEL) {
+      if (seite == KATZENSPIEL) {
+        if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
+        katzePressRelease(jetzt);
+        seiteSeit = jetzt;
+        seiteDirty = true;
+      } else if (seite == LESESPIEL) {
         if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
         if (lesespielCheer) {
           lesespielCheer = false;
@@ -1879,7 +1933,9 @@ void loop() {
         }
       } else if (seite == SPIEL_AUSWAHL) {
         if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
-        seiteWechseln(LESESPIEL);
+        spielWahl = (spielWahl + 1) % 3;
+        seiteSeit = jetzt;
+        seiteDirty = true;
       } else if (seite == AUGEN && istSchlafend()) {
         nachtWach = true;
         nachtWachSeit = jetzt;
@@ -1902,8 +1958,12 @@ void loop() {
       Serial.println("Kito aufgeweckt!");
     } else {
       if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
-      if (seite == LESESPIEL || seite == MATHESPIEL) seiteWechseln(AUGEN);
-      else if (seite == SPIEL_AUSWAHL)              seiteWechseln(MATHESPIEL);
+      if (seite == LESESPIEL || seite == MATHESPIEL || seite == KATZENSPIEL) seiteWechseln(AUGEN);
+      else if (seite == SPIEL_AUSWAHL) {
+        if (spielWahl == 1)      seiteWechseln(MATHESPIEL);
+        else if (spielWahl == 2) seiteWechseln(KATZENSPIEL);
+        else                     seiteWechseln(LESESPIEL);
+      }
       else                                          seiteWechseln(SPIEL_AUSWAHL);
     }
   }
@@ -1917,7 +1977,8 @@ void loop() {
   if ((seite == PLAN || seite == WETTER) && jetzt - seiteSeit > PLAN_TIMEOUT_MS) {
     seiteWechseln(AUGEN);
   }
-  if ((seite == LESESPIEL || seite == MATHESPIEL) && jetzt - seiteSeit > WOERTER_TIMEOUT_MS) {
+  if ((seite == LESESPIEL || seite == MATHESPIEL || seite == KATZENSPIEL) &&
+      jetzt - seiteSeit > WOERTER_TIMEOUT_MS) {
     seiteWechseln(AUGEN);
   }
   if (seite == SPIEL_AUSWAHL && jetzt - seiteSeit > AUSWAHL_TIMEOUT_MS) {
@@ -1994,7 +2055,11 @@ void loop() {
         neu = true;
       }
       break;
+    case KATZENSPIEL:
+      neu = katzeTick(jetzt);
+      katzeLedTick(jetzt);
+      break;
   }
   if (neu) gfx->flush();
-  delay((seite == AUGEN || lesespielCheer || seite == WETTER) ? 5 : 20);
+  delay((seite == AUGEN || lesespielCheer || seite == WETTER || seite == KATZENSPIEL) ? 5 : 20);
 }

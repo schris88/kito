@@ -77,4 +77,5 @@ Eine Seite, DIN A4: [kito-bedienung.pdf](kito-bedienung.pdf).
 Die Taste ist das **Ohr auf der Seite des USB-Steckers**.
 
 - **Kurzer Klick** wechselt den Bildschirm: Augen, Stundenplan, Wetter, wieder Augen.
-- **Langer Klick** (etwa eine Sekunde) öffnet die Spielauswahl. Dort startet ein **kurzer Klick** das Lesespiel und ein **langer Klick** das Mathespiel. Im Spiel beendet ein langer Klick die Runde.
+- **Langer Klick** (etwa eine Sekunde) öffnet die Spielauswahl mit **Deutsch**, **Mathe** und **Spiel**. Ein **kurzer Klick** wechselt die markierte Karte. Ein **langer Klick** startet den gewählten Modus.
+- Im Lesespiel und Mathespiel reicht ein kurzer Klick zum Weitergehen. Im Katzenspiel springt die Katze schon beim Drücken; bei Game Over startet ein kurzer Klick neu. Ein langer Klick beendet jeden Spielmodus.
