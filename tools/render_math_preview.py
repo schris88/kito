@@ -4,16 +4,25 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_PATH = "/opt/cursor/artifacts/math_preview.png"
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+from render_game_preview import render_auswahl  # noqa: E402  text-free 3-card selector
+
+OUT_PATH = (
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else os.path.join(ROOT, "docs", "math_preview.png")
+)
 W, H = 320, 172
 GAP = 10
 SHEET_BG = (40, 40, 46)
 
 MATH_FONT = os.path.join(ROOT, "fonts", "MathFont.h")
-SANS12 = os.path.join(ROOT, "fonts", "FreeSansBold12pt7b.h")
 SANS24 = os.path.join(ROOT, "fonts", "FreeSansBold24pt7b.h")
 
 TOKEN_GAP = 6
@@ -93,63 +102,12 @@ class GfxFont:
         return x
 
 
-def fill_round_rect(draw: ImageDraw.ImageDraw, x, y, w, h, r, fill, outline=None, width=1):
-    draw.rounded_rectangle((x, y, x + w - 1, y + h - 1), radius=r, fill=fill, outline=outline, width=width)
-
-
 def draw_bar(img: Image.Image, px: int = 48):
     draw = ImageDraw.Draw(img)
     draw.rectangle((0, 0, 319, 3), fill=rgb(36, 36, 44))
     if px > 0:
         col = rgb(70, 210, 110) if px >= 320 else rgb(255, 196, 40)
         draw.rectangle((0, 0, px - 1, 3), fill=col)
-
-
-def draw_book(draw: ImageDraw.ImageDraw, cx: int, cy: int):
-    fill_round_rect(draw, cx - 26, cy - 18, 52, 36, 5, rgb(45, 150, 245))
-    fill_round_rect(draw, cx - 23, cy - 15, 21, 29, 2, WEISS)
-    fill_round_rect(draw, cx + 2, cy - 15, 21, 29, 2, WEISS)
-    draw.rectangle((cx - 1, cy - 16, cx, cy + 15), fill=rgb(25, 70, 130))
-    for j in range(4):
-        y = cy - 9 + j * 6
-        draw.rectangle((cx - 19, y, cx - 7, y + 1), fill=rgb(120, 135, 155))
-        draw.rectangle((cx + 6, y, cx + 18, y + 1), fill=rgb(120, 135, 155))
-    draw.rectangle((cx + 9, cy - 15, cx + 12, cy + 6), fill=rgb(235, 65, 75))
-    draw.polygon([(cx + 9, cy + 7), (cx + 13, cy + 7), (cx + 11, cy + 12)], fill=rgb(235, 65, 75))
-
-
-def draw_mathe_icon(img: Image.Image, draw: ImageDraw.ImageDraw, font12: GfxFont, cx: int, cy: int):
-    fill_round_rect(draw, cx - 26, cy - 20, 52, 40, 8, rgb(245, 145, 25), outline=rgb(255, 210, 110), width=1)
-    tw = font12.advance("1+2")
-    font12.draw(img, cx - tw // 2, cy + 6, "1+2", WEISS)
-
-
-def render_auswahl(font12: GfxFont) -> Image.Image:
-    img = Image.new("RGB", (W, H), SCHWARZ)
-    draw = ImageDraw.Draw(img)
-    card_w, card_h, card_y = 142, 148, 12
-    left_x, right_x = 12, 166
-    # Left stack: book 36 + gap 10 + ABC 18 + gap 12 + Lesen 18 = 94, padded evenly in 148.
-    stack_pad = (card_h - 94) // 2
-    icon_cy = card_y + stack_pad + 18
-    abc_base = card_y + stack_pad + 36 + 10 + 17
-    label_base = card_y + stack_pad + 36 + 10 + 18 + 12 + 17
-    blau = rgb(45, 150, 245)
-    orange = rgb(245, 145, 25)
-
-    fill_round_rect(draw, left_x, card_y, card_w, card_h, 14, rgb(16, 28, 48), outline=blau, width=2)
-    fill_round_rect(draw, right_x, card_y, card_w, card_h, 14, rgb(42, 28, 12), outline=orange, width=2)
-
-    draw_book(draw, left_x + card_w // 2, icon_cy)
-    abc_w = font12.advance("ABC")
-    font12.draw(img, left_x + (card_w - abc_w) // 2, abc_base, "ABC", rgb(170, 215, 255))
-    draw_mathe_icon(img, draw, font12, right_x + card_w // 2, icon_cy)
-
-    lesen_w = font12.advance("Lesen")
-    mathe_w = font12.advance("Mathe")
-    font12.draw(img, left_x + (card_w - lesen_w) // 2, label_base, "Lesen", WEISS)
-    font12.draw(img, right_x + (card_w - mathe_w) // 2, label_base, "Mathe", WEISS)
-    return img
 
 
 def eq_width(font: GfxFont, a: str, op: str, b: str, rhs: str) -> int:
@@ -217,11 +175,10 @@ def render_equation(math_font: GfxFont, fallback: GfxFont, a: str, op: str, b: s
 def main() -> None:
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     math_font = GfxFont(MATH_FONT, "MathFont")
-    font12 = GfxFont(SANS12, "FreeSansBold12pt7b")
     font24 = GfxFont(SANS24, "FreeSansBold24pt7b")
 
     tiles = [
-        render_auswahl(font12),
+        render_auswahl(selected=1),
         render_equation(math_font, font24, "3", "+", "4", "?", False),
         render_equation(math_font, font24, "3", "+", "4", "7", True),
         render_equation(math_font, font24, "10", "-", "6", "4", True),
