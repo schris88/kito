@@ -10,20 +10,64 @@ Firmware, 3D-Druckteile und Verdrahtung liegen in diesem Repo. CAD-Quelle der Ak
 | --- | --- | --- | --- |
 | ![Kito mit Idle-Augen](product-eyes.jpg) | ![Kito im Lesespiel](product-reading-game.jpg) | ![CAD-Explosionsansicht der USB-C-Katze](cad-exploded-view.jpg) | ![Explosionsansicht der Akku-Version mit vier Druckteilen](docs/battery-exploded-view.png) |
 
+Aktuelles Gerät im Video: [Kito auf Google Photos](https://photos.app.goo.gl/P9KKNeymY6VJG7HM8). Das Video zeigt das aktuelle Gerät, aber noch nicht das Mathespiel und nicht das Katzenspiel.
+
 ## Funktionen
 
 - **Animierte Augen + Nachtmodus:** 14 Anime-Katzenaugen (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup` plus 7 Belohnungsclips). Ab 20:00–07:00 schläft Kito mit gedimmtem Display; ein kurzer Klick weckt sie.
 - **Stundenplan:** Icon-Karten für Klasse 1b, nach 14:00 der Plan für morgen.
 - **Wetter:** Vollflächige animierte Katzenaugen mit Wetter-Accessoires, Tageshöchstwert als kompakte Pille oben rechts, Live-Szenen über Open-Meteo, passende RGB-LED (`GPIO8`).
 - **10-Minuten-Lesespiel:** 123 deutsche Silbenwörter mit Silbenbögen. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
-- **Mathespiel:** Aufgaben aus [`mathe.h`](mathe.h) (Operatoren, Zahlenraum, ohne Null, Zehnerübergang). Kurzer Klick zeigt die Lösung, der nächste kurze Klick holt die nächste Aufgabe. Belohnung und 10-Minuten-Balken wie im Lesespiel.
-- **Katzenspiel:** Chrome-Dino-Laufspiel in [`katzenspiel.h`](katzenspiel.h). Die Katze springt über Wollknäule und Vögel (mit Tag/Nacht-Wechsel alle 700 Punkte). Druck springt, kurzer Klick bei Game Over startet neu, langer Klick (1,4 s) beendet, Highscore liegt in NVS (`kito_game` / `hi`).
-- **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz = Augen → Stundenplan → Wetter. Lang (≥ 700 ms) öffnet die **textfreie Symbol-Auswahl** (Buch + Silbenbögen / `+ − =` / Katze + Wollknäuel). Dort wechselt ein kurzer Klick die Karte, ein langer Klick startet den gewählten Modus. Langer Klick im Spiel beendet es.
+- **Mathespiel:** Aufgaben aus [`mathe.h`](mathe.h). Erster kurzer Klick zeigt die Lösung, der nächste kurze Klick holt die nächste Aufgabe. Details unten.
+- **Katzenspiel:** Laufspiel in [`katzenspiel.h`](katzenspiel.h). Die Katze springt über Wollknäule und Vögel. Details unten.
+- **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz wechselt Augen → Stundenplan → Wetter. Lang (≥ 700 ms) öffnet die textfreie Spielauswahl.
 - **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Werte liegen danach im NVS.
 - **WLAN-Abschaltung:** Sobald Uhrzeit/Datum (NTP) und das Open-Meteo-Wetter geladen sind, schaltet Kito das WLAN automatisch ab (`WIFI_OFF`), um Akku zu sparen. Zeit und Wetter bleiben bis zum nächsten Neustart erhalten.
 - **Kabellose Akku-Version:** `803040`-LiPo, USB-C-Laden rechts, Schiebeschalter hinten, 5-V-Boost auf das ESP32-`5V`-Pad.
 
-Bedienung zum Ausdrucken: [`kito-bedienung.pdf`](kito-bedienung.pdf).
+Bedienung zum Ausdrucken: [`kito-bedienung.pdf`](kito-bedienung.pdf). Die PDF beschreibt noch den älteren Lesemodus; die aktuelle Tastenlogik steht in den Abschnitten unten und in [`ANLEITUNG.md`](ANLEITUNG.md).
+
+## Bedienung / Spielauswahl
+
+Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
+
+- **Kurzer Klick** auf Augen, Stundenplan oder Wetter wechselt den Bildschirm: Augen → Stundenplan → Wetter → Augen. Stundenplan und Wetter kehren nach 30 Sekunden zu den Augen zurück.
+- **Langer Klick** (≥ 700 ms) öffnet die **textfreie Spielauswahl** mit drei Symbolkarten: Buch mit Silbenbögen (Lesen), `+ − =` (Mathe), Katze über einem Wollknäuel (Katzenspiel). Beim Öffnen ist die Lesekarte markiert.
+- In der Auswahl wechselt ein **kurzer Klick** die markierte Karte (Lesen → Mathe → Katzenspiel → Lesen). Ein **langer Klick** (≥ 700 ms) startet den gewählten Modus. Ohne Druck kehrt die Auswahl nach 15 Sekunden zu den Augen zurück.
+- Im Lese- und Mathespiel beendet ein langer Klick (≥ 700 ms) den Modus. Im Katzenspiel muss der lange Klick **1,4 s** gehalten werden, damit ein Sprung das Spiel nicht beendet.
+- Lese-, Mathe- und Katzenspiel enden nach 3 Minuten ohne Tastendruck und zeigen wieder die Augen.
+- Nachts (20:00–07:00) schläft Kito. Ein Klick auf die schlafenden Augen weckt sie; die Spielauswahl öffnet sich erst danach.
+
+## Mathespiel
+
+![Vorschau: textfreie Auswahl mit Mathe-Karte, Aufgabe mit Fragezeichen, aufgedeckte Lösung](docs/math_preview.png)
+
+Kito baut aus den Einstellungen in [`mathe.h`](mathe.h) ein Deck aller gültigen Aufgaben (höchstens 128, bei mehr Aufgaben per Zufallsstichprobe), mischt es und vermeidet direkte Wiederholungen sowie Spiegelaufgaben wie `3+4` direkt nach `4+3`. Ist das Deck durch, entsteht ein neues.
+
+Eltern stellen in [`mathe.h`](mathe.h) ein:
+
+| Einstellung | Bedeutung | Standard |
+| --- | --- | --- |
+| `MATHE_MAX` | Zahlenraum: Operanden und Ergebnis höchstens dieser Wert | `10` |
+| `MATHE_PLUS` / `MATHE_MINUS` / `MATHE_MAL` / `MATHE_GETEILT` | Operatoren `+` `−` `·` `:` | `+` und `−` an, `·` und `:` aus |
+| `MATHE_OHNE_NULL` | keine `0` als Operand | `true` |
+| `MATHE_ZEHNERUEBERGANG` | `false` verbietet den Zehnerübergang; gilt erst bei `MATHE_MAX` > 10 | `true` |
+
+Weitere Regeln: Minus wird nie negativ, Malaufgaben nutzen Faktoren ab 1, Division nur ganzzahlig. Nach dem Flashen gelten die Werte aus dem Quelltext.
+
+Auf dem Display steht die Aufgabe groß, rechts zuerst `?`. Der **erste kurze Klick** deckt die Lösung auf (die ganze Gleichung wird grün). Der **nächste kurze Klick** holt die nächste Aufgabe. Alle 5 gelösten Aufgaben gibt es eine Cheer-Animation mit Regenbogen-LED. Der schmale Balken oben füllt sich in 10 Minuten, wie im Lesespiel.
+
+## Katzenspiel
+
+![Vorschau: textfreie Auswahl mit Katzen-Karte, Sprung, Nachtlauf, Game Over](docs/game_preview.png)
+
+Die Katze läuft von links nach rechts. Wollknäule kommen von Anfang an; ab 15 Punkten auch größere Knäule, ab 60 Punkten Vögel (tief oder hoch), ab 120 Punkten doppelte Knäule. Alle 700 Punkte wechselt die Szene zwischen Tag und Nacht.
+
+- **Drücken** lässt die Katze springen (schon beim Drücken, nicht erst beim Loslassen).
+- Trifft sie ein Hindernis, ist **Game Over**. Nach 350 ms startet ein kurzer Klick (Drücken und Loslassen) einen neuen Lauf.
+- Der Highscore liegt in NVS (`kito_game` / `hi`) und bleibt nach dem Ausschalten erhalten.
+- Alle 100 Punkte feiert die RGB-LED kurz. Bei Game Over leuchtet sie rot.
+- **Langer Klick 1,4 s** beendet das Spiel und zeigt wieder die Augen.
 
 ## Gehäuse & 3D-Druck
 
@@ -47,7 +91,7 @@ Druck: 0,4-mm-Düse, PLA, **alle vier Akku-Teile ohne Stützstruktur**. Details,
 
 Passform: PCB `0,35 mm`, Ohr `0,40 mm`, USB-C-Stopfen `0,15 mm` je Seite. LiPo gemessen `43,0 × 30,0 × 7,6 mm`.
 
-Die USB-C-Version mit 90°-Adapter, optionalem Rucksack und Kissen bleibt unter [`enclosure/`](enclosure/).
+Die USB-C-Version mit 90°-Adapter und optionalem Kissen bleibt unter [`enclosure/`](enclosure/).
 
 ## Elektronik, Stückliste & Schaltplan (Akku-Version)
 

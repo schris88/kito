@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_PATH = (
     sys.argv[1]
     if len(sys.argv) > 1
-    else r"C:\Users\chris\.gemini\antigravity\brain\0e51596a-80b8-40fd-8c74-3b3a9de1cca1\scratch\kito_game_preview.png"
+    else os.path.join(ROOT, "docs", "game_preview.png")
 )
 W, H = 320, 172
 GAP = 10
@@ -357,7 +357,7 @@ def render_run() -> Image.Image:
     draw_ground(draw, 8)
     draw_yarn(draw, 162, GROUND_Y - 10, 9, rgb(40, 210, 220))
     draw_yarn(draw, 178, GROUND_Y - 10, 9, rgb(255, 120, 90))
-    draw_bird(draw, 232, 62, False)
+    draw_bird(draw, 232, 60, False)
     draw_cat(draw, 28, GROUND_Y - 34, jump=False, frame=1)
     draw_hud(img, 750, 812, night=True)
     return img

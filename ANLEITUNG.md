@@ -78,4 +78,5 @@ Die Taste ist das **Ohr auf der Seite des USB-Steckers**.
 
 - **Kurzer Klick** wechselt den Bildschirm: Augen, Stundenplan, Wetter, wieder Augen.
 - **Langer Klick** (etwa eine Sekunde) öffnet die **textfreie Spielauswahl** mit drei großen Symbolkarten (Buch + Silbenbögen für Lesen, `+ − =` für Mathe, Katze + Wollknäuel für das Laufspiel). Ein **kurzer Klick** wechselt die markierte Karte. Ein **langer Klick** startet den gewählten Modus.
-- Im Lesespiel und Mathespiel reicht ein kurzer Klick zum Weitergehen. Im Katzenspiel springt die Katze schon beim Drücken (Tag/Nacht-Wechsel alle 700 Punkte); bei Game Over startet ein kurzer Klick neu. Ein langer Klick beendet jeden Spielmodus (im Katzenspiel 1,4 s halten).
+- Im Lesespiel holt ein kurzer Klick das nächste Wort. Im Mathespiel zeigt der erste kurze Klick die Lösung, der nächste kurze Klick die nächste Aufgabe. Im Katzenspiel springt die Katze schon beim Drücken (Tag/Nacht-Wechsel alle 700 Punkte); bei Game Over startet ein kurzer Klick neu. Ein langer Klick beendet jeden Spielmodus (im Katzenspiel 1,4 s halten).
+- Die PDF [`kito-bedienung.pdf`](kito-bedienung.pdf) beschreibt noch den älteren Lesemodus. Maßgeblich ist diese Anleitung.
