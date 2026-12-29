@@ -57,14 +57,42 @@ Kito öffnet dafür ein eigenes offenes WLAN. Am Handy:
 2. Das Netz **Kito-Setup** wählen. Es hat kein Passwort.
 3. Die Meldung „kein Internet“ stehen lassen und verbunden bleiben (Android: „Trotzdem verwenden“, iPhone: „Ohne Internet verwenden“). Sonst trennt das Handy das Netz wieder.
 4. Den QR-Code auf dem Display scannen. Oft öffnet sich die Einrichtungsseite auch von allein. Sonst im Browser `http://192.168.4.1` aufrufen.
-5. Name (SSID) und Passwort des Heimnetzes eintragen.
-6. **Connect** tippen.
+5. Name (SSID) und Passwort des Heimnetzes eintragen. Im selben Formular Lesen und Mathe einstellen.
+6. **Speichern** tippen.
 
 Die Seite bestätigt das Speichern. Kito merkt sich das Netz und verbindet sich. Beim nächsten Einschalten entfällt dieser Schritt.
 
-Das Portal wartet fünf Minuten. Ist bis dahin nichts gespeichert, einfach neu starten: solange kein Netz gespeichert ist, erscheint es wieder.
+Das Portal wartet fünf Minuten. Ein langer Druck aufs Ohr (etwa 1,4 s) beendet es früher. Ist bis dahin nichts gespeichert und noch kein Netz hinterlegt, einfach neu starten.
 
-WLAN später ändern: serielle Konsole mit 115200 Baud öffnen, `wifi forget` senden und neu starten. `wifi setup` öffnet das Portal sofort, ohne Neustart.
+WLAN und Lernstand später ändern: das Ohr **15 Sekunden** gedrückt halten. Ab etwa 3 Sekunden erscheint ein Balken mit Restsekunden. Die gespeicherten WLAN-Daten bleiben, außer du trägst neue ein. Ein leeres Passwortfeld lässt das alte Passwort stehen. Alternativ seriell `wifi setup`. `wifi forget` löscht nur das WLAN. Seriell `mem` zeigt freien Heap, den bisherigen Minimalwert und den größten freien Block. Dieselben Werte schreibt Kito beim Start, nach dem Abschalten des WLANs, im Setup-Portal und beim Start jedes Spiels.
+
+```powershell
+arduino-cli monitor -p COM12 -c baudrate=115200
+```
+
+### Lesen im Portal
+
+Die Einheiten folgen der Karibu-Tafel „Schreib-Ufo“, aber frei schaltbar, ohne feste Reihenfolge:
+
+- Vokale: O I U A E
+- Doppellaute: AU EI EU
+- Umlaute: Ü Ö Ä
+- Konsonanten: M L S W R F N T H D SCH K Z P G J CH B
+- Weitere (Standard aus): C Q V X Y ß
+
+**alle an** / **alle aus** schaltet alles. Ein Wort erscheint nur, wenn jede Einheit an ist. Geprüft wird gierig: zuerst SCH, dann CH, AU, EI, EU, sonst ein Buchstabe. `Schule` braucht SCH, U, L, E. `Eis` braucht EI, S. `Bauch` braucht B, AU, CH. IE ist I plus E.
+
+Zusätzlich:
+
+- **Silben pro Wort:** Minimum und Maximum 1–4, Standard 1–3.
+- **Silbenlänge:** kurz = nur offene Silben wie Ma, O, Schu, Rei. mittel = zusätzlich geschlossene Silben mit einem Endkonsonanten wie Mal, Tisch. lang = auch Konsonantenhäufungen wie Blu, Stra. Ein Dehnungs-h direkt nach dem Vokal zählt nicht als Endkonsonant (`Hah`). Doppelte Konsonanten bleiben in ihrer Silbe (`Son-ne` = `Son` + `ne`).
+- **Quatschwörter:** aus / ein bisschen / viel / nur Quatschwörter. Standard ist ein bisschen (etwa jedes vierte Wort). Ein kleiner Stern oben rechts markiert ein Quatschwort. Wenn zu wenige echte Wörter passen, füllt Kito mit Quatschwörtern auf, sofern mindestens ein Vokal und ein Konsonant an sind. Sonst erscheint ein Hinweis, die Buchstaben am Handy einzustellen.
+
+Die Seite zeigt live, wie viele echte Wörter zur aktuellen Auswahl passen.
+
+### Mathe im Portal
+
+Zahlenraum 5/10/20/50/100, Rechenarten + − · :, ohne Null, Zehnerübergang. Mindestens eine Rechenart muss angehakt sein.
 
 ```powershell
 arduino-cli monitor -p COM12 -c baudrate=115200
@@ -76,7 +104,9 @@ Eine Seite, DIN A4: [kito-bedienung.pdf](kito-bedienung.pdf).
 
 Die Taste ist das **Ohr auf der Seite des USB-Steckers**.
 
-- **Kurzer Klick** wechselt den Bildschirm: Augen, Stundenplan, Wetter, wieder Augen.
+- **Kurzer Klick** wechselt den Bildschirm: Augen, Stundenplan, Wetter, Zahnputz, wieder Augen.
 - **Langer Klick** (etwa eine Sekunde) öffnet die **textfreie Spielauswahl** mit drei großen Symbolkarten (Buch + Silbenbögen für Lesen, `+ − =` für Mathe, Katze + Wollknäuel für das Laufspiel). Ein **kurzer Klick** wechselt die markierte Karte. Ein **langer Klick** startet den gewählten Modus.
+- **15 Sekunden halten** öffnet das Setup-Portal. Das geht auch nachts und in den Spielen. Die normalen langen Klicks bleiben, weil Kito den Druck weiterzählt.
 - Im Lesespiel holt ein kurzer Klick das nächste Wort. Im Mathespiel zeigt der erste kurze Klick die Lösung, der nächste kurze Klick die nächste Aufgabe. Im Katzenspiel springt die Katze schon beim Drücken (Tag/Nacht-Wechsel alle 700 Punkte); bei Game Over startet ein kurzer Klick neu. Ein langer Klick beendet jeden Spielmodus (im Katzenspiel 1,4 s halten).
+- **Zahnputz:** Die Seite startet nach kurzer Wartezeit von selbst mit 3-2-1 und dann 3:00. Der Ring wird weniger. Alle 45 Sekunden wechselt der Hinweis für den nächsten Kieferbereich. Ein kurzer Klick während der 3 Minuten pausiert oder setzt fort, damit das Kind nicht versehentlich wegdrückt. Nach „Fertig!“ geht es zurück zu den Augen. Nachts bleibt der Timer hell und wird nicht vom Schlafbild unterbrochen. Auf der Startkarte vor dem Countdown führt ein kurzer Klick zurück zu den Augen.
 - Die PDF [`kito-bedienung.pdf`](kito-bedienung.pdf) beschreibt noch den älteren Lesemodus. Maßgeblich ist diese Anleitung.

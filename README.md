@@ -17,13 +17,16 @@ Aktuelles Gerät im Video: [Kito auf Google Photos](https://photos.app.goo.gl/P9
 - **Animierte Augen + Nachtmodus:** 14 Anime-Katzenaugen (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup` plus 7 Belohnungsclips). Ab 20:00–07:00 schläft Kito mit gedimmtem Display; ein kurzer Klick weckt sie.
 - **Stundenplan:** Icon-Karten für Klasse 1b, nach 14:00 der Plan für morgen.
 - **Wetter:** Vollflächige animierte Katzenaugen mit Wetter-Accessoires, Tageshöchstwert als kompakte Pille oben rechts, Live-Szenen über Open-Meteo, passende RGB-LED (`GPIO8`).
-- **10-Minuten-Lesespiel:** 123 deutsche Silbenwörter mit Silbenbögen. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
-- **Mathespiel:** Aufgaben aus [`mathe.h`](mathe.h). Erster kurzer Klick zeigt die Lösung, der nächste kurze Klick holt die nächste Aufgabe. Details unten.
+- **10-Minuten-Lesespiel:** über 1200 deutsche Silbenwörter mit Silbenbögen, gefiltert nach den Einheiten der Schreib-Ufo-Tafel. Quatschwörter können beigemischt werden. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
+- **Mathespiel:** Aufgaben aus dem Portal bzw. den Defaults in [`mathe.h`](mathe.h). Erster kurzer Klick zeigt die Lösung, der nächste kurze Klick holt die nächste Aufgabe. Details unten.
 - **Katzenspiel:** Laufspiel in [`katzenspiel.h`](katzenspiel.h). Die Katze springt über Wollknäule und Vögel. Details unten.
-- **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz wechselt Augen → Stundenplan → Wetter. Lang (≥ 700 ms) öffnet die textfreie Spielauswahl.
-- **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Werte liegen danach im NVS.
+- **Zahnputz-Timer:** nach dem Wetter. 3-2-1, dann 3 Minuten mit Ring, der weniger wird.
+- **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz wechselt Augen → Stundenplan → Wetter → Zahnputz. Lang (≥ 700 ms) öffnet die textfreie Spielauswahl. **15 Sekunden halten** öffnet das Setup-Portal erneut.
+- **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Im selben Portal stellen Eltern Lesen und Mathe ein. Werte liegen danach im NVS. Gespeichertes WLAN bleibt erhalten, außer es wird neu eingetragen. Ein leeres Passwortfeld überschreibt das alte Passwort nicht.
 - **WLAN-Abschaltung:** Sobald Uhrzeit/Datum (NTP) und das Open-Meteo-Wetter geladen sind, schaltet Kito das WLAN automatisch ab (`WIFI_OFF`), um Akku zu sparen. Zeit und Wetter bleiben bis zum nächsten Neustart erhalten.
 - **Kabellose Akku-Version:** `803040`-LiPo, USB-C-Laden rechts, Schiebeschalter hinten, 5-V-Boost auf das ESP32-`5V`-Pad.
+
+![Portal auf dem Handy](docs/portal_preview.png)
 
 Bedienung zum Ausdrucken: [`kito-bedienung.pdf`](kito-bedienung.pdf). Die PDF beschreibt noch den älteren Lesemodus; die aktuelle Tastenlogik steht in den Abschnitten unten und in [`ANLEITUNG.md`](ANLEITUNG.md).
 
@@ -31,12 +34,33 @@ Bedienung zum Ausdrucken: [`kito-bedienung.pdf`](kito-bedienung.pdf). Die PDF be
 
 Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
 
-- **Kurzer Klick** auf Augen, Stundenplan oder Wetter wechselt den Bildschirm: Augen → Stundenplan → Wetter → Augen. Stundenplan und Wetter kehren nach 30 Sekunden zu den Augen zurück.
+- **Kurzer Klick** wechselt den Bildschirm: Augen → Stundenplan → Wetter → Zahnputz → Augen. Stundenplan und Wetter kehren nach 30 Sekunden zu den Augen zurück. Der Zahnputz-Timer läuft weiter und kehrt erst nach dem Ende zu den Augen zurück.
+- **15 Sekunden halten** aus jedem normalen Bildschirm (auch in Spielen, Auswahl und Nachtmodus) öffnet das Setup-Portal. Ab etwa 3 Sekunden zeigt ein Balken die Restzeit. Loslassen vorher bricht ab. Die langen Klicks für Auswahl und Spielende bleiben erhalten, weil der 15-Sekunden-Druck weitergezählt wird.
 - **Langer Klick** (≥ 700 ms) öffnet die **textfreie Spielauswahl** mit drei Symbolkarten: Buch mit Silbenbögen (Lesen), `+ − =` (Mathe), Katze über einem Wollknäuel (Katzenspiel). Beim Öffnen ist die Lesekarte markiert.
 - In der Auswahl wechselt ein **kurzer Klick** die markierte Karte (Lesen → Mathe → Katzenspiel → Lesen). Ein **langer Klick** (≥ 700 ms) startet den gewählten Modus. Ohne Druck kehrt die Auswahl nach 15 Sekunden zu den Augen zurück.
 - Im Lese- und Mathespiel beendet ein langer Klick (≥ 700 ms) den Modus. Im Katzenspiel muss der lange Klick **1,4 s** gehalten werden, damit ein Sprung das Spiel nicht beendet.
 - Lese-, Mathe- und Katzenspiel enden nach 3 Minuten ohne Tastendruck und zeigen wieder die Augen.
 - Nachts (20:00–07:00) schläft Kito. Ein Klick auf die schlafenden Augen weckt sie; die Spielauswahl öffnet sich erst danach.
+
+## Lesespiel
+
+![Lesen: echtes Wort und Quatschwort mit Stern](docs/lese_preview.png)
+
+Die Wortliste steht in [`woerter.h`](woerter.h) und wird mit [`tools/build_woerter.py`](tools/build_woerter.py) erzeugt. [`tools/check_woerter.py`](tools/check_woerter.py) prüft die Silbentrennung und zählt Treffer für Beispiel-Einstellungen.
+
+Filter im Portal, gespeichert in NVS `kito_cfg`:
+
+- Einheiten der Schreib-Ufo-Tafel, frei schaltbar. Weitere Buchstaben C Q V X Y ß sind standardmäßig aus. Ein frisches Gerät hat alle Tafel-Einheiten an.
+- Silbenzahl min/max (Standard 1–3) und Silbenart kurz / mittel / lang (Standard mittel).
+- Quatschwörter: aus, ein bisschen, viel oder nur Quatsch. Standard: ein bisschen. Ein Stern markiert Quatschwörter.
+
+Passt kein echtes Wort und fehlen Vokal oder Konsonant, zeigt Kito einen Hinweis. Sonst füllen Quatschwörter auf.
+
+## Zahnputz
+
+![Zahnputz: Start, halb, kurz vor Ende, fertig](docs/zahnputz_preview.png)
+
+Nach dem Wetter kommt der Zahnputz-Timer. Nach kurzer Startkarte zählt Kito 3-2-1 und dann 3 Minuten. Der Ring wird weniger, die Restzeit steht groß daneben. Alle 45 Sekunden wechselt der Bereichshinweis. Kurzer Klick während der Laufzeit pausiert. Langer Klick öffnet weiter die Spielauswahl. Nach dem Ende feiert die LED und Kito zeigt wieder die Augen.
 
 ## Mathespiel
 
@@ -44,7 +68,7 @@ Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
 
 Kito baut aus den Einstellungen in [`mathe.h`](mathe.h) ein Deck aller gültigen Aufgaben (höchstens 128, bei mehr Aufgaben per Zufallsstichprobe), mischt es und vermeidet direkte Wiederholungen sowie Spiegelaufgaben wie `3+4` direkt nach `4+3`. Ist das Deck durch, entsteht ein neues.
 
-Eltern stellen in [`mathe.h`](mathe.h) ein:
+Eltern stellen im Handy-Portal (oder als Default in [`mathe.h`](mathe.h)) ein:
 
 | Einstellung | Bedeutung | Standard |
 | --- | --- | --- |
@@ -53,7 +77,7 @@ Eltern stellen in [`mathe.h`](mathe.h) ein:
 | `MATHE_OHNE_NULL` | keine `0` als Operand | `true` |
 | `MATHE_ZEHNERUEBERGANG` | `false` verbietet den Zehnerübergang; gilt erst bei `MATHE_MAX` > 10 | `true` |
 
-Weitere Regeln: Minus wird nie negativ, Malaufgaben nutzen Faktoren ab 1, Division nur ganzzahlig. Nach dem Flashen gelten die Werte aus dem Quelltext.
+Weitere Regeln: Minus wird nie negativ, Malaufgaben nutzen Faktoren ab 1, Division nur ganzzahlig. Zahlenraum im Portal: 5, 10, 20, 50 oder 100. Mindestens eine Rechenart muss an sein. Die Werte überleben einen Neustart und brauchen kein neues Flashen.
 
 Auf dem Display steht die Aufgabe groß, rechts zuerst `?`. Der **erste kurze Klick** deckt die Lösung auf (die ganze Gleichung wird grün). Der **nächste kurze Klick** holt die nächste Aufgabe. Alle 5 gelösten Aufgaben gibt es eine Cheer-Animation mit Regenbogen-LED. Der schmale Balken oben füllt sich in 10 Minuten, wie im Lesespiel.
 
@@ -189,7 +213,7 @@ arduino-cli upload -p COM12 --fqbn $fqbn .
 
 `COM12` durch den eigenen Port ersetzen. Startet der Upload nicht: **BOOT** halten, **RESET** tippen, **BOOT** loslassen.
 
-Nach dem ersten Flash zeigt das Display `1. verbinde dich mit Kito-Setup` und den QR-Code für `http://192.168.4.1`. WLAN später ändern: seriell `115200`, `wifi forget` oder `wifi setup`.
+Nach dem ersten Flash zeigt das Display `1. verbinde dich mit Kito-Setup` und den QR-Code für `http://192.168.4.1`. WLAN später ändern: Ohr 15 Sekunden halten, oder seriell `115200` mit `wifi setup`. `wifi forget` löscht nur die WLAN-Daten. `mem` gibt den freien Heap aus.
 
 `NETZE[]` in [`kito.ino`](kito.ino) ist nur ein Platzhalter-Fallback. Das Heim-WLAN kommt aus dem Portal, nicht aus dem Quelltext.
 

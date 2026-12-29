@@ -1,11 +1,12 @@
 /*
-  ESP32-C6 Kito – Augen, Stundenplan, Wetter, Lesespiel, Mathespiel, Katzenspiel
+  ESP32-C6 Kito – Augen, Stundenplan, Wetter, Zahnputz, Lesespiel, Mathespiel, Katzenspiel
   Board: Waveshare ESP32-C6-LCD-1.47 (Rotation 3 = 180° fuer Katzengehaeuse)
 
   Standard: Kito-Augen (blinzeln, umschauen), nachts schlafende Augen
-  BOOT-Taste (kurz): Augen -> Stundenplan -> Wetter -> Augen (30 s Timeout)
+  BOOT-Taste (kurz): Augen -> Stundenplan -> Wetter -> Zahnputz -> Augen (Plan/Wetter 30 s Timeout)
   BOOT-Taste (lang >= 700 ms): Spielauswahl (nur Symbole: Lesen / Mathe / Katzenspiel).
   Dort kurz = naechste Karte, lang = gewaehlten Modus starten.
+  15 s halten (aus jedem normalen Zustand): Setup-Portal, WLAN-Daten bleiben erhalten.
   Lesespiel: kurz = naechstes Wort. Mathespiel: 1. kurz = Loesung, 2. kurz = naechste Aufgabe.
   Katzenspiel: Druck springt, kurz bei Game Over startet neu, lang (1,4 s) beendet.
   Langer Klick im Spiel beendet es. 180 s / 3 Min. Timeout. Auswahl: 15 s Timeout.
@@ -14,6 +15,7 @@
   WLAN: fresh flash -> Setup-Portal. Display: 1. WLAN Kito-Setup  2. QR auf http://192.168.4.1
         (SSID+Passwort, gespeichert in NVS, beim naechsten Start wiederverwendet).
         Nach NTP-Zeit und Open-Meteo-Wetter: WIFI_OFF bis zum naechsten Neustart (Akku).
+        Eltern-Einstellungen (Lesen/Mathe) im selben Portal, NVS kito_cfg.
 */
 
 #include <WiFi.h>
@@ -31,7 +33,9 @@
 #include "weather_sprites.h"
 #include "woerter.h"
 #include "mathe.h"
+#include "kito_cfg.h"
 #include "setup_qr.h"
+#include "kito_portal.h"
 #include "fonts/FreeSansBold12pt7b.h"
 #include "fonts/FreeSansBold24pt7b.h"
 #include "fonts/WeatherTempFont.h"
@@ -57,7 +61,7 @@ DNSServer dnsServer;
 String cfgSsid, cfgPass;
 bool setupDone = false;
 bool requestSetup = false;
-String portalStatus = "waiting";
+const char* portalStatus = "waiting";
 bool haveConfig() { return cfgSsid.length() > 0; }
 
 const char* ORT_NAME = "Tamm";
@@ -65,7 +69,7 @@ const float ORT_LAT  = 48.919820;
 const float ORT_LON  = 9.114780;
 
 enum Fach { LEER, SPORT, DEUTSCH, MUSIK, MATHE, KUNST, SACHKUNDE, RELIGION, ESSEN };
-enum Seite { AUGEN, PLAN, WETTER, LESESPIEL, MATHESPIEL, SPIEL_AUSWAHL, KATZENSPIEL };
+enum Seite { AUGEN, PLAN, WETTER, ZAHNPUTZ, LESESPIEL, MATHESPIEL, SPIEL_AUSWAHL, KATZENSPIEL };
 enum WetterTyp {
   WX_SONNIG, WX_HEITER, WX_BEWOELKT, WX_NEBEL,
   WX_REGEN, WX_SCHNEE, WX_FROST, WX_GEWITTER, WX_NACHT
@@ -77,6 +81,7 @@ void zeichneFachKarte(Fach f, uint8_t anzahl, int x, int y, int w, int h);
 WetterTyp bestimmeWetterTyp(int c, float temp, bool isDay);
 const char* wetterTypName(WetterTyp typ);
 void effektiveWetterDaten(WetterTyp &typ, float &temp, float &tmin, float &tmax);
+const char* seiteName(Seite s);
 
 // Zeile 0 = Sonntag ... 6 = Samstag. Essen = Schulmittagessen (Mo/Di/Do, wie livingroom-dashboard).
 const Fach STUNDENPLAN[7][7] = {
@@ -115,6 +120,7 @@ const uint16_t GELB    = rgb(255, 200, 40);
 const uint16_t BLAU    = rgb(80, 150, 255);
 
 #include "katzenspiel.h"
+#include "zahnputz.h"
 
 const char* TAGE[7] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
 
@@ -131,11 +137,34 @@ const unsigned long KATZE_EXIT_PRESS_MS = 1400;
 const unsigned long PLAN_TIMEOUT_MS    = 30000;
 const unsigned long WOERTER_TIMEOUT_MS = 180000;
 const unsigned long AUSWAHL_TIMEOUT_MS = 15000;
+const unsigned long SETUP_HOLD_MS      = 15000;
+const unsigned long SETUP_HINT_MS      = 3000;
+const unsigned long SETUP_EXIT_MS      = 1400;
 const unsigned long LESE_ZIEL_MS       = 10UL * 60UL * 1000UL;
 const int           MATHE_GAP          = 6;
 const int           MATHE_MAX_W        = 308;
 const int           LESE_BALKEN_H      = 4;
 const unsigned long NACHT_WACH_MS      = 60000;
+
+static bool zeitVor(unsigned long jetzt, unsigned long ziel) {
+  return (long)(jetzt - ziel) < 0;
+}
+
+const char* seiteName(Seite s) {
+  switch (s) {
+    case AUGEN: return "augen";
+    case PLAN: return "plan";
+    case WETTER: return "wetter";
+    case ZAHNPUTZ: return "zahnputz";
+    case LESESPIEL: return "lesen";
+    case MATHESPIEL: return "mathe";
+    case SPIEL_AUSWAHL: return "auswahl";
+    case KATZENSPIEL: return "katze";
+  }
+  return "?";
+}
+
+void logMem(const char* wo);
 
 bool nachtWach = false;
 unsigned long nachtWachSeit = 0;
@@ -489,7 +518,7 @@ void holeWetter() {
   int rc = http.GET();
   if (rc == 200) {
     JsonDocument doc;
-    if (!deserializeJson(doc, http.getString())) {
+    if (!deserializeJson(doc, http.getStream())) {
       wTemp  = doc["current"]["temperature_2m"];
       wCode  = doc["current"]["weather_code"];
       wIsDay = (doc["current"]["is_day"] | 1) != 0;
@@ -562,7 +591,7 @@ bool kitoTick() {
   bool schlafen = istSchlafend();
   if (schlafen && strcmp(kitoName, KITO_NACHT) != 0) starteKito(KITO_NACHT);
   if (!schlafen && strcmp(kitoName, KITO_NACHT) == 0) starteKito("startup");
-  if (!kitoOffen || millis() < naechsterFrame) return false;
+  if (!kitoOffen || zeitVor(millis(), naechsterFrame)) return false;
 
   int pause = 40;
   int mehr = gif.playFrame(false, &pause);
@@ -585,10 +614,20 @@ bool kitoTick() {
 }
 
 // ---------- Lesespiel (2- und 3-Silben-Woerter mit Silbenboegen) ----------
-int wortDeck[WORT_ANZAHL];
-int wortPos = WORT_ANZAHL;
+uint16_t wortDeck[WORT_ANZAHL];
+int wortDeckLen = 0;
+int wortPos = 0;
 int letztesWort = -1;
+bool leseHinweis = false;
+bool aktuellesQuatsch = false;
+int passendeWoerter = 0;
 uint32_t rngState = 0;
+
+void logMem(const char* wo) {
+  Serial.printf("MEM %s heap=%u min=%u maxalloc=%u woerter=%d wifi=%d\n",
+                wo, ESP.getFreeHeap(), ESP.getMinFreeHeap(), ESP.getMaxAllocHeap(),
+                passendeWoerter, (int)WiFi.getMode());
+}
 
 int woerterGelesen = 0;
 int matheGeloest = 0;
@@ -646,24 +685,55 @@ uint32_t zufall32() {
   return x;
 }
 
+void baueLeseDeck() {
+  wortDeckLen = 0;
+  for (int i = 0; i < WORT_ANZAHL; i++) {
+    if (cfgWortPasst(WOERTER[i])) wortDeck[wortDeckLen++] = (uint16_t)i;
+  }
+  passendeWoerter = wortDeckLen;
+  wortPos = wortDeckLen;
+  leseHinweis = (wortDeckLen == 0 && !cfgQuatschMoeglich() && cfgQuatsch != QUATSCH_NUR) ||
+                (cfgQuatsch == QUATSCH_NUR && !cfgQuatschMoeglich());
+  if (cfgQuatsch == QUATSCH_NUR && cfgQuatschMoeglich()) leseHinweis = false;
+}
+
+bool sollQuatsch() {
+  if (!cfgQuatschMoeglich()) return false;
+  if (cfgQuatsch == QUATSCH_NUR) return true;
+  if (wortDeckLen == 0) return true;                 // fill so the game never runs dry
+  if (cfgQuatsch == QUATSCH_AUS) return wortDeckLen < 5;
+  if (wortDeckLen < 5) return (zufall32() % 2) == 0; // few real words: mix more
+  if (cfgQuatsch == QUATSCH_VIEL) return (zufall32() % 2) == 0;
+  return (zufall32() % 4) == 0;                      // ein bisschen: about 1 in 4
+}
+
 void naechstesWort() {
-  if (wortPos >= WORT_ANZAHL) {
-    for (int i = 0; i < WORT_ANZAHL; i++) wortDeck[i] = i;
+  aktuellesQuatsch = false;
+  if (leseHinweis) return;
+  if (sollQuatsch() && cfgNeuesQuatsch()) {
+    aktuellesQuatsch = true;
+    Serial.printf("Quatsch: %s\n", quatschWort);
+    return;
+  }
+  if (wortDeckLen <= 0) {
+    leseHinweis = true;
+    return;
+  }
+  if (wortPos >= wortDeckLen) {
     wortPos = 0;
   }
-  int k = wortPos + (int)(zufall32() % (uint32_t)(WORT_ANZAHL - wortPos));
-  if (wortPos == 0 && WORT_ANZAHL > 1 && wortDeck[k] == letztesWort) {
-    int alt = 1 + (int)(zufall32() % (uint32_t)(WORT_ANZAHL - 1));
-    k = (k + alt) % WORT_ANZAHL;
+  int k = wortPos + (int)(zufall32() % (uint32_t)(wortDeckLen - wortPos));
+  if (wortPos == 0 && wortDeckLen > 1 && wortDeck[k] == (uint16_t)letztesWort) {
+    int alt = 1 + (int)(zufall32() % (uint32_t)(wortDeckLen - 1));
+    k = (k + alt) % wortDeckLen;
   }
-  int tmp = wortDeck[wortPos];
+  uint16_t tmp = wortDeck[wortPos];
   wortDeck[wortPos] = wortDeck[k];
   wortDeck[k] = tmp;
 
   letztesWort = wortDeck[wortPos++];
   const Wort &w = WOERTER[letztesWort];
-  if (w.n == 2) Serial.printf("Wort (%d/%d): %s-%s\n", wortPos, WORT_ANZAHL, w.s[0], w.s[1]);
-  else          Serial.printf("Wort (%d/%d): %s-%s-%s\n", wortPos, WORT_ANZAHL, w.s[0], w.s[1], w.s[2]);
+  Serial.printf("Wort (%d/%d): %s\n", wortPos, wortDeckLen, w.s[0]);
 }
 
 const char* naechsterCheer() {
@@ -692,6 +762,33 @@ int fontTextAdvance(const GFXfont* f, const char* s) {
   return w;
 }
 
+int leseTextAdvance(const GFXfont* f, const char* s) {
+  int w = 0;
+  const char* p = s;
+  while (*p) {
+    uint8_t c = cfgLatin1(cfgNextChar(p));
+    if (c >= f->first && c <= f->last) w += f->glyph[c - f->first].xAdvance;
+  }
+  return w;
+}
+
+void leseNachLatin1(const char* utf8, char* out, int maxOut) {
+  int n = 0;
+  const char* p = utf8;
+  while (*p && n < maxOut - 1) out[n++] = (char)cfgLatin1(cfgNextChar(p));
+  out[n] = 0;
+}
+
+void lesePrint(const GFXfont* f, int x, int y, const char* s, uint16_t col) {
+  char latin[16];
+  leseNachLatin1(s, latin, sizeof(latin));
+  gfx->setFont(f);
+  gfx->setTextSize(1);
+  gfx->setTextColor(col);
+  gfx->setCursor(x, y);
+  gfx->print(latin);
+}
+
 void zeichneSilbenbogen(int x1, int x2, int topY, int depth, uint16_t col, int radius = 3) {
   if (x2 <= x1 + 4) return;
   int len = x2 - x1;
@@ -717,7 +814,20 @@ void zeichneLeseBalken(unsigned long jetzt) {
   leseBalkenGezeichnet = px;
 }
 
+void zeichneLeseHinweis() {
+  gfx->fillScreen(SCHWARZ);
+  gfx->setFont(NULL);
+  textMitte("Noch keine Woerter", 58, 2, WEISS);
+  textMitte("Buchstaben am Handy", 96, 1, GRAU);
+  textMitte("einstellen", 114, 1, GRAU);
+  textMitte("Ohr halten: Setup", 146, 1, BLAU);
+}
+
 void zeichneWort() {
+  if (leseHinweis) {
+    zeichneLeseHinweis();
+    return;
+  }
   gfx->fillScreen(SCHWARZ);
 
   struct LeseFont {
@@ -736,18 +846,30 @@ void zeichneWort() {
   };
   const int NUM_FONTS = sizeof(LESE_FONTS) / sizeof(LESE_FONTS[0]);
 
-  const Wort &w = WOERTER[letztesWort];
+  const char* syl[4];
+  uint8_t nSyl = 0;
+  if (aktuellesQuatsch) {
+    nSyl = quatschN;
+    for (uint8_t i = 0; i < nSyl; i++) syl[i] = quatschPtr[i];
+  } else {
+    const Wort &w = WOERTER[letztesWort];
+    nSyl = w.n;
+    for (uint8_t i = 0; i < nSyl; i++) syl[i] = w.s[i];
+  }
+
   int chosen = NUM_FONTS - 1;
-  int sylW[3] = {0, 0, 0};
+  int sylW[4] = {0, 0, 0, 0};
   int totalW = 0;
 
   for (int fi = 0; fi < NUM_FONTS; fi++) {
     int wSum = 0;
-    for (int i = 0; i < w.n; i++) {
-      sylW[i] = fontTextAdvance(LESE_FONTS[fi].font, w.s[i]);
+    for (int i = 0; i < nSyl; i++) {
+      char latin[16];
+      leseNachLatin1(syl[i], latin, sizeof(latin));
+      sylW[i] = fontTextAdvance(LESE_FONTS[fi].font, latin);
       wSum += sylW[i];
     }
-    wSum += (w.n - 1) * LESE_FONTS[fi].sylGap;
+    wSum += (nSyl - 1) * LESE_FONTS[fi].sylGap;
     totalW = wSum;
     if (wSum <= 306 || fi == NUM_FONTS - 1) {
       chosen = fi;
@@ -757,19 +879,23 @@ void zeichneWort() {
 
   const LeseFont &lf = LESE_FONTS[chosen];
   int totalH = lf.capH + lf.arcGap + lf.arcDepth + lf.arcRadius;
-  int topY = max(6, (172 - totalH) / 2);
+  int topY = max(8, (172 - totalH) / 2);
   int baseY = topY + lf.capH;
   int curX = max(4, (320 - totalW) / 2);
 
-  gfx->setFont(lf.font);
-  gfx->setTextSize(1);
-  for (int i = 0; i < w.n; i++) {
-    uint16_t col = (i % 2 == 0) ? SILBE_BLAU : SILBE_ROT;
-    gfx->setTextColor(col);
-    gfx->setCursor(curX, baseY);
-    gfx->print(w.s[i]);
+  for (int i = 0; i < nSyl; i++) {
+    uint16_t col = aktuellesQuatsch ? rgb(255, 196, 70)
+                                    : ((i % 2 == 0) ? SILBE_BLAU : SILBE_ROT);
+    lesePrint(lf.font, curX, baseY, syl[i], col);
     zeichneSilbenbogen(curX + 4, curX + sylW[i] - 4, baseY + lf.arcGap, lf.arcDepth, col, lf.arcRadius);
     curX += sylW[i] + lf.sylGap;
+  }
+
+  if (aktuellesQuatsch) {
+    // Small star: parents can see it is a nonsense word, children just see a mark.
+    int sx = 304, sy = 16;
+    gfx->fillTriangle(sx, sy - 6, sx - 3, sy + 2, sx + 3, sy + 2, rgb(255, 214, 90));
+    gfx->fillTriangle(sx, sy + 6, sx - 3, sy - 2, sx + 3, sy - 2, rgb(255, 214, 90));
   }
 
   gfx->setFont(NULL);
@@ -1304,7 +1430,7 @@ void wetterStart(unsigned long jetzt) {
 }
 
 bool wetterTick(unsigned long jetzt) {
-  if (jetzt < naechsterWetterFrame) return false;
+  if (zeitVor(jetzt, naechsterWetterFrame)) return false;
   naechsterWetterFrame = jetzt + 40;   // ~25 FPS
   wetterFrameNr++;
   initWetterPartikel();
@@ -1573,6 +1699,8 @@ void serialTick(unsigned long jetzt) {
           Serial.println("WLAN: config cleared (next boot -> Setup-Portal)");
         } else if (strcmp(sbuf, "wifi show") == 0) {
           Serial.printf("WLAN cfg ssid=[%s] pass=[%s]\n", cfgSsid.c_str(), cfgPass.c_str());
+        } else if (strcmp(sbuf, "mem") == 0) {
+          logMem(seiteName(seite));
         }
       }
       slen = 0;
@@ -1587,6 +1715,7 @@ void seiteWechseln(int s) {
                            (seite == MATHESPIEL && matheGeloest > 0) ||
                            (seite == KATZENSPIEL);
   if (seite == KATZENSPIEL) katzeStop();
+  if (seite == ZAHNPUTZ) zahnStop();
   seite = (Seite)s;
   seiteSeit = millis();
   if (istNacht() && nachtWach) nachtWachSeit = seiteSeit;
@@ -1601,11 +1730,16 @@ void seiteWechseln(int s) {
   }
   if (seite == AUGEN) starteKito(warSpielMitErfolg ? "happy" : KITO_IDLE);
   if (seite == SPIEL_AUSWAHL) spielWahl = 0;
+  if (seite == ZAHNPUTZ) {
+    zahnStartSeite(seiteSeit);
+    analogWrite(LCD_BL, 90);
+  }
   if (seite == LESESPIEL) {
     leseStart = seiteSeit;
     leseBalkenGezeichnet = -1;
     woerterGelesen = 0;
     matheGeloest = 0;
+    baueLeseDeck();
     naechstesWort();
   } else if (seite == MATHESPIEL) {
     leseStart = seiteSeit;
@@ -1629,6 +1763,9 @@ void seiteWechseln(int s) {
     stoppeRegenbogen();
     if (seite == WETTER) wetterLedTick(seiteSeit);
   }
+  if (seite == LESESPIEL || seite == MATHESPIEL || seite == KATZENSPIEL || seite == ZAHNPUTZ) {
+    logMem(seiteName(seite));
+  }
 }
 
 // ---------- WLAN-Config + Setup-Portal ----------
@@ -1637,29 +1774,58 @@ void seiteWechseln(int s) {
 // user enters SSID+password and taps Connect. The board stores them in NVS and joins the real
 // network. (Bluetooth is possible on the C6 but heavy and needs a custom app; the WiFi portal
 // works with any phone browser.)
-String htmlAttrEscape(const String &s) {
-  String out;
-  out.reserve(s.length() + 8);
-  for (size_t i = 0; i < s.length(); i++) {
-    char c = s[i];
-    if (c == '&') out += "&amp;";
-    else if (c == '"') out += "&quot;";
-    else if (c == '<') out += "&lt;";
-    else if (c == '>') out += "&gt;";
-    else out += c;
-  }
-  return out;
+void handleRoot() {
+  server.send_P(200, "text/html", PORTAL_HTML);
+}
+void handleNotFound() {
+  server.send_P(200, "text/html", PORTAL_HTML);
 }
 
-String buildPortalHtml() {
-  String defSsid = cfgSsid.length() > 0 ? cfgSsid : String(NETZE[0].name);
-  String defPass = cfgPass.length() > 0 ? cfgPass : String(NETZE[0].passwort);
-  String html = F("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Kito WLAN-Setup</title><style>body{font-family:sans-serif;padding:18px;max-width:480px;margin:auto}label{display:block;margin:10px 0 4px}input{width:100%;box-sizing:border-box;padding:8px}button{margin-top:14px;padding:10px 18px}</style></head><body><h2>Kito WLAN-Setup</h2><p>Enter your WiFi network (SSID) and password, then tap Connect.</p><form method=POST action=/save><label>SSID<input name=ssid value=\"");
-  html += htmlAttrEscape(defSsid);
-  html += F("\"></label><label>Password<input type=password name=pass value=\"");
-  html += htmlAttrEscape(defPass);
-  html += F("\"></label><button>Connect</button></form></body></html>");
-  return html;
+void handleState() {
+  char buf[384];
+  char ssidSafe[65];
+  const char* ssid = cfgSsid.length() ? cfgSsid.c_str() : NETZE[0].name;
+  size_t si = 0;
+  for (; ssid[si] && si < sizeof(ssidSafe) - 1; si++) {
+    char c = ssid[si];
+    ssidSafe[si] = (c == '"' || c == '\\') ? '_' : c;
+  }
+  ssidSafe[si] = 0;
+  ssid = ssidSafe;
+  snprintf(buf, sizeof(buf),
+           "{\"ssid\":\"%s\",\"units\":\"%llu\",\"smin\":%u,\"smax\":%u,\"sart\":%u,\"quat\":%u,"
+           "\"mmax\":%d,\"plus\":%d,\"minus\":%d,\"mal\":%d,\"div\":%d,\"ohne0\":%d,\"zehn\":%d}",
+           ssid,
+           (unsigned long long)cfgLeseMask,
+           cfgSilbenMin, cfgSilbenMax, cfgSilbenArt, cfgQuatsch,
+           cfgMatheMax, cfgMathePlus, cfgMatheMinus, cfgMatheMal, cfgMatheGeteilt,
+           cfgMatheOhneNull, cfgMatheZehner);
+  server.send(200, "application/json", buf);
+}
+
+void handleWords() {
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "text/plain; charset=utf-8", "");
+  char buf[512];
+  int used = 0;
+  char line[48];
+  for (int i = 0; i < WORT_ANZAHL; i++) {
+    const Wort& w = WOERTER[i];
+    int n = snprintf(line, sizeof(line), "%s", w.s[0]);
+    for (uint8_t s = 1; s < w.n && n < (int)sizeof(line) - 2; s++) {
+      n += snprintf(line + n, sizeof(line) - n, "-%s", w.s[s]);
+    }
+    if (n < (int)sizeof(line) - 1) { line[n++] = '\n'; line[n] = 0; }
+    if (used + n >= (int)sizeof(buf)) {
+      server.sendContent(buf, used);
+      used = 0;
+      yield();
+    }
+    memcpy(buf + used, line, n);
+    used += n;
+  }
+  if (used) server.sendContent(buf, used);
+  server.sendContent("");
 }
 
 int netzIndex = 0;
@@ -1682,22 +1848,48 @@ void saveConfig(const String &ssid, const String &pass) {
   cfgPass = pass;
 }
 
-void handleRoot() { server.send(200, "text/html", buildPortalHtml()); }
-void handleNotFound() { server.send(200, "text/html", buildPortalHtml()); }
-
 void handleSave() {
   String ssid = server.arg("ssid");
   String pass = server.arg("pass");
   ssid.trim();
-  if (ssid.length() == 0 || ssid.length() > 63 || pass.length() > 63) {
-    portalStatus = "failed";
-    server.send(200, "text/html", buildPortalHtml());
-    return;
+  pass.trim();
+
+  if (server.hasArg("units")) {
+    cfgLeseMask = strtoull(server.arg("units").c_str(), nullptr, 10);
   }
-  saveConfig(ssid, pass);
+  if (server.hasArg("smin")) cfgSilbenMin = (uint8_t)constrain(server.arg("smin").toInt(), 1, 4);
+  if (server.hasArg("smax")) cfgSilbenMax = (uint8_t)constrain(server.arg("smax").toInt(), 1, 4);
+  if (server.hasArg("sart")) cfgSilbenArt = (uint8_t)constrain(server.arg("sart").toInt(), 0, 2);
+  if (server.hasArg("quat")) cfgQuatsch = (uint8_t)constrain(server.arg("quat").toInt(), 0, 3);
+  if (server.hasArg("mmax")) cfgMatheMax = server.arg("mmax").toInt();
+  cfgMathePlus = server.hasArg("plus");
+  cfgMatheMinus = server.hasArg("minus");
+  cfgMatheMal = server.hasArg("mal");
+  cfgMatheGeteilt = server.hasArg("div");
+  cfgMatheOhneNull = server.hasArg("ohne0");
+  cfgMatheZehner = server.hasArg("zehn");
+  cfgSaveLesen();
+  cfgSaveMathe();
+
+  if (ssid.length() == 0) {
+    if (!haveConfig()) {
+      portalStatus = "failed";
+      server.send_P(200, "text/html", PORTAL_HTML);
+      return;
+    }
+  } else {
+    if (ssid.length() > 63 || pass.length() > 63) {
+      portalStatus = "failed";
+      server.send_P(200, "text/html", PORTAL_HTML);
+      return;
+    }
+    if (pass.length() == 0 && cfgPass.length() > 0) pass = cfgPass;  // empty must not wipe the password
+    saveConfig(ssid, pass);
+  }
+
   setupDone = true;
   portalStatus = "saved";
-  server.send(200, "text/html", "<!doctype html><html><body><h2>Connected</h2><p>Kito saved the network and joins it now.</p></body></html>");
+  server.send_P(200, "text/html", PORTAL_OK);
 }
 
 void zeichneSetupQr(int x, int y, int scale, int quietPx) {
@@ -1744,8 +1936,8 @@ void drawSetupScreen() {
   gfx->setCursor(8, 108);
   gfx->print("QR-Code");
 
-  const char* st = (portalStatus == "saved") ? "gespeichert..." :
-                   (portalStatus == "failed") ? "nochmal versuchen" : "warte aufs Handy";
+  const char* st = (strcmp(portalStatus, "saved") == 0) ? "gespeichert..." :
+                   (strcmp(portalStatus, "failed") == 0) ? "nochmal versuchen" : "warte aufs Handy";
   gfx->setTextSize(1);
   gfx->setTextColor(BLAU);
   gfx->setCursor(8, 150);
@@ -1764,21 +1956,37 @@ bool runSetupPortal() {
   dnsServer.start(53, "*", WiFi.softAPIP());
   server.on("/", handleRoot);
   server.on("/save", HTTP_POST, handleSave);
+  server.on("/api/state", handleState);
+  server.on("/api/words", handleWords);
   server.onNotFound(handleNotFound);
   server.begin();
   Serial.println("Setup-AP \"Kito-Setup\" up, serving http://192.168.4.1");
+  logMem("setup");
 
-  String lastDrawnStatus = "";
+  const char* lastDrawnStatus = "";
   unsigned long start = millis();
+  unsigned long exitPress = 0;
+  bool exitDown = false;
+  drawSetupScreen();
+  gfx->flush();
   while (!setupDone && millis() - start < 300000) {
     dnsServer.processNextRequest();
     server.handleClient();
-    if (portalStatus != lastDrawnStatus) {
+    bool down = digitalRead(BOOT_BTN) == LOW;
+    if (down && !exitDown) { exitDown = true; exitPress = millis(); }
+    if (!down) exitDown = false;
+    if (exitDown && millis() - exitPress >= SETUP_EXIT_MS) {
+      Serial.println("Setup: per Tastendruck beendet");
+      while (digitalRead(BOOT_BTN) == LOW) { delay(10); yield(); }
+      break;
+    }
+    if (strcmp(portalStatus, lastDrawnStatus) != 0) {
       lastDrawnStatus = portalStatus;
       drawSetupScreen();
       gfx->flush();
     }
     delay(20);
+    yield();
   }
   if (setupDone) {
     drawSetupScreen();
@@ -1862,6 +2070,9 @@ void setup() {
   starteKito("startup");
 
   loadConfig();
+  cfgLoad();
+  passendeWoerter = cfgZaehleWoerter();
+  logMem("boot");
   WiFi.onEvent(wlanEreignis);
   WiFi.mode(WIFI_STA);
   int n = WiFi.scanNetworks();
@@ -1962,9 +2173,16 @@ void loop() {
         seiteSeit = jetzt;
         starteKito("startup");
         Serial.println("Kito aufgeweckt!");
+      } else if (seite == ZAHNPUTZ) {
+        if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
+        if (zahnKurzerKlick(jetzt)) seiteWechseln(AUGEN);
+        else seiteDirty = true;
       } else {
         if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
-        seiteWechseln((seite + 1) % 3);
+        if (seite == AUGEN)      seiteWechseln(PLAN);
+        else if (seite == PLAN)  seiteWechseln(WETTER);
+        else if (seite == WETTER) seiteWechseln(ZAHNPUTZ);
+        else                     seiteWechseln(AUGEN);
       }
     }
   }
@@ -1989,6 +2207,26 @@ void loop() {
     }
   }
 
+  static bool setupHoldFired = false;
+  static bool setupHintShown = false;
+  if (btnStable == HIGH) {
+    setupHoldFired = false;
+    if (setupHintShown) {
+      setupHintShown = false;
+      seiteDirty = true;
+      if (seite == AUGEN) starteKito(kitoName[0] ? kitoName : KITO_IDLE);
+    }
+  }
+  if (btnStable == LOW && !setupHoldFired && jetzt - btnPressStart >= SETUP_HOLD_MS) {
+    setupHoldFired = true;
+    btnLongHandled = true;
+    wlanAbgeschaltet = false;
+    wetterOk = false;
+    letzteAbfrage = 0;
+    requestSetup = true;
+    Serial.println("Setup: 15s Hold");
+  }
+
   if (!istNacht()) {
     nachtWach = false;
   } else if (nachtWach && seite == AUGEN && jetzt - nachtWachSeit >= NACHT_WACH_MS) {
@@ -1997,6 +2235,12 @@ void loop() {
 
   if ((seite == PLAN || seite == WETTER) && jetzt - seiteSeit > PLAN_TIMEOUT_MS) {
     seiteWechseln(AUGEN);
+  }
+  if (seite == ZAHNPUTZ) {
+    zahnTickState(jetzt);
+    if (zahnPhase == ZAHN_FERTIG && jetzt - zahnPhaseSeit >= ZAHN_FERTIG_MS) {
+      seiteWechseln(AUGEN);
+    }
   }
   if ((seite == LESESPIEL || seite == MATHESPIEL || seite == KATZENSPIEL) &&
       jetzt - seiteSeit > WOERTER_TIMEOUT_MS) {
@@ -2008,10 +2252,14 @@ void loop() {
 
   if (requestSetup) {
     requestSetup = false;
+    wlanAbgeschaltet = false;
     runSetupPortal();
+    WiFi.mode(WIFI_STA);
     wlanVersuch();
-    starteKito(kitoName);
+    seiteWechseln(AUGEN);
+    starteKito(KITO_IDLE);
     seiteDirty = true;
+    logMem("after-setup");
   }
 
   if (!wlanAbgeschaltet) {
@@ -2027,10 +2275,14 @@ void loop() {
     }
 
     wlanAbschaltenWennBereit();
+    if (wlanAbgeschaltet) {
+      logMem("wifi-off");
+    }
   }
 
   static int helligkeit = -1;
   int soll = (istSchlafend() && seite == AUGEN) ? 12 : 90;
+  if (seite == ZAHNPUTZ) soll = 90;
   if (soll != helligkeit) { helligkeit = soll; analogWrite(LCD_BL, soll); }
 
   regenbogenTick(jetzt);
@@ -2039,16 +2291,22 @@ void loop() {
   bool neu = false;
   switch (seite) {
     case AUGEN:   neu = kitoTick(); break;
-    case PLAN:    zeichneStundenplan(); neu = true; break;
+    case PLAN:
+      if (seiteDirty) { zeichneStundenplan(); seiteDirty = false; neu = true; }
+      break;
     case WETTER:
       neu = wetterTick(jetzt);
       wetterLedTick(jetzt);
+      break;
+    case ZAHNPUTZ:
+      zahnTickState(jetzt);
+      neu = zahnZeichnen(jetzt);
       break;
     case LESESPIEL:
     case MATHESPIEL:
       if (lesespielCheer) {
         // Cheer-GIF darf den 10-Minuten-Balken ueberdecken; der Balken kommt mit der naechsten Aufgabe zurueck.
-        if (kitoOffen && jetzt >= naechsterFrame) {
+        if (kitoOffen && !zeitVor(jetzt, naechsterFrame)) {
           int pause = 50;
           int mehr = gif.playFrame(false, &pause);
           naechsterFrame = jetzt + max(pause, 15);
@@ -2081,6 +2339,35 @@ void loop() {
       katzeLedTick(jetzt);
       break;
   }
+  if (btnStable == LOW && jetzt - btnPressStart >= SETUP_HINT_MS) {
+    unsigned long held = jetzt - btnPressStart;
+    int rest = (int)((SETUP_HOLD_MS - held + 999) / 1000);
+    if (rest < 0) rest = 0;
+    float fill = (float)(held - SETUP_HINT_MS) / (float)(SETUP_HOLD_MS - SETUP_HINT_MS);
+    if (fill > 1) fill = 1;
+    int fillPx = (int)(216 * fill);
+    static int hintRest = -1;
+    static int hintFill = -1;
+    if (!setupHintShown || rest != hintRest || fillPx != hintFill) {
+      gfx->fillRoundRect(40, 58, 240, 56, 12, rgb(12, 18, 28));
+      gfx->drawRoundRect(40, 58, 240, 56, 12, rgb(255, 196, 70));
+      if (fillPx > 0) gfx->fillRoundRect(52, 92, fillPx, 10, 4, rgb(80, 190, 255));
+      gfx->setFont(NULL);
+      gfx->setTextSize(1);
+      gfx->setTextColor(WEISS);
+      gfx->setCursor(52, 68);
+      gfx->print("Setup");
+      char sec[8];
+      snprintf(sec, sizeof(sec), "%d s", rest);
+      gfx->setCursor(230, 68);
+      gfx->print(sec);
+      hintRest = rest;
+      hintFill = fillPx;
+      setupHintShown = true;
+      neu = true;
+    }
+  }
+
   if (neu) gfx->flush();
-  delay((seite == AUGEN || lesespielCheer || seite == WETTER || seite == KATZENSPIEL) ? 5 : 20);
+  delay((seite == AUGEN || lesespielCheer || seite == WETTER || seite == KATZENSPIEL || seite == ZAHNPUTZ) ? 5 : 20);
 }
