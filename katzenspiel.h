@@ -553,7 +553,6 @@ bool katzeTick(unsigned long jetzt) {
       katzeLedFlashArt = 1;
       katzeLedFlashBis = jetzt + 520;
       katzeNaechsteFeier += 100;
-      katzeSpeichereHi();
     }
   }
 
