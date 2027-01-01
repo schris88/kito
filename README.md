@@ -20,7 +20,7 @@ Aktuelles Gerät im Video: [Kito auf Google Photos](https://photos.app.goo.gl/P9
 - **10-Minuten-Lesespiel:** über 1200 deutsche Silbenwörter mit Silbenbögen, gefiltert nach den Einheiten der Schreib-Ufo-Tafel. Quatschwörter können beigemischt werden. Alle 5 Wörter gibt es eine Cheer-Animation. Ein Balken am Displayrand füllt sich im Uhrzeigersinn in 10 Minuten.
 - **Mathespiel:** Aufgaben aus dem Portal bzw. den Defaults in [`mathe.h`](mathe.h). Erster kurzer Klick zeigt die Lösung, der nächste kurze Klick holt die nächste Aufgabe. Details unten.
 - **Katzenspiel:** Laufspiel in [`katzenspiel.h`](katzenspiel.h). Die Katze springt über Wollknäule und Vögel. Details unten.
-- **Zahnputz-Timer:** nach dem Wetter. 3-2-1, dann 3 Minuten. Ein Gebiss zeigt den Bereich, die Zahnbürste sitzt darauf, und der Randbalken wird im Uhrzeigersinn weniger.
+- **Zahnputz-Timer:** nach dem Wetter. Ohne Text, startet sofort, 3 Minuten ohne Pause. Das Gebiss zeigt Kauflächen, Innen und Außen, die Zahnbürste sitzt darauf, und der Randbalken wird im Uhrzeigersinn weniger.
 - **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz wechselt Augen → Stundenplan → Wetter → Zahnputz. Lang (≥ 700 ms) öffnet die textfreie Spielauswahl. **15 Sekunden halten** öffnet das Setup-Portal erneut.
 - **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Im selben Portal stellen Eltern Lesen und Mathe ein. Werte liegen danach im NVS. Gespeichertes WLAN bleibt erhalten, außer es wird neu eingetragen. Ein leeres Passwortfeld überschreibt das alte Passwort nicht.
 - **WLAN-Abschaltung:** Sobald Uhrzeit/Datum (NTP) und das Open-Meteo-Wetter geladen sind, schaltet Kito das WLAN automatisch ab (`WIFI_OFF`), um Akku zu sparen. Zeit und Wetter bleiben bis zum nächsten Neustart erhalten.
@@ -34,7 +34,7 @@ Bedienung zum Ausdrucken: [`kito-bedienung.pdf`](kito-bedienung.pdf). Die PDF be
 
 Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
 
-- **Kurzer Klick** wechselt den Bildschirm: Augen → Stundenplan → Wetter → Zahnputz → Augen. Stundenplan und Wetter kehren nach 30 Sekunden zu den Augen zurück. Der Zahnputz-Timer läuft weiter und kehrt erst nach dem Ende zu den Augen zurück.
+- **Kurzer Klick** wechselt den Bildschirm: Augen → Stundenplan → Wetter → Zahnputz → Augen. Stundenplan und Wetter kehren nach 30 Sekunden zu den Augen zurück. Ein kurzer Klick auf Zahnputz bricht den Timer ab und geht wie bei Wetter und Stundenplan zur nächsten Seite, den Augen.
 - **15 Sekunden halten** aus jedem normalen Bildschirm (auch in Spielen, Auswahl und Nachtmodus) öffnet das Setup-Portal. Ab etwa 3 Sekunden zeigt der Randbalken den Fortschritt, die Restsekunden stehen in der Mitte. Loslassen vorher bricht ab. Die langen Klicks für Auswahl und Spielende bleiben erhalten, weil der 15-Sekunden-Druck weitergezählt wird.
 - **Langer Klick** (≥ 700 ms) öffnet die **textfreie Spielauswahl** mit drei Symbolkarten: Buch mit Silbenbögen (Lesen), `+ − =` (Mathe), Katze über einem Wollknäuel (Katzenspiel). Beim Öffnen ist die Lesekarte markiert.
 - In der Auswahl wechselt ein **kurzer Klick** die markierte Karte (Lesen → Mathe → Katzenspiel → Lesen). Ein **langer Klick** (≥ 700 ms) startet den gewählten Modus. Ohne Druck kehrt die Auswahl nach 15 Sekunden zu den Augen zurück.
@@ -44,25 +44,29 @@ Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
 
 ## Lesespiel
 
-![Lesen: echtes Wort und Quatschwort mit Stern](docs/lese_preview.png)
+![Lesen: Silbenfarben, Umlaute, ß, ein silbiges Wort und Quatschwort mit Stern](docs/lese_preview.png)
 
 ![10-Minuten-Randbalken bei 95 % und 100 %](docs/timer_edge_preview.png)
+
+![Märchen und das längste Wort innerhalb des Randbalkens](docs/lese_rand_preview.png)
+
+Die Schriftgröße fällt auf die nächste kleinere Leseschrift, bis die ganze Silbenzeile mit Abstand innerhalb des Randbalkens liegt. [`tools/check_lese_breite.py`](tools/check_lese_breite.py) misst alle Wörter und die Quatschgrenzen.
 
 Die Wortliste steht in [`woerter.h`](woerter.h) und wird mit [`tools/build_woerter.py`](tools/build_woerter.py) erzeugt. [`tools/check_woerter.py`](tools/check_woerter.py) prüft die Silbentrennung und zählt Treffer für Beispiel-Einstellungen.
 
 Filter im Portal, gespeichert in NVS `kito_cfg`:
 
-- Einheiten der Schreib-Ufo-Tafel, frei schaltbar. Weitere Buchstaben C Q V X Y ß sind standardmäßig aus. Ein frisches Gerät hat alle Tafel-Einheiten an.
+- Einheiten der Schreib-Ufo-Tafel, frei schaltbar. Ein frisches Gerät, und das Portal vor dem ersten Speichern, hat nur die Vokale O I U A E und die Konsonanten M L S W R N P an. Doppellaute, Umlaute, die übrigen Konsonanten und Weitere sind aus. Bereits gespeicherte Geräte behalten ihre Auswahl.
 - Silbenzahl min/max (Standard 1–3) und Silbenart kurz / mittel / lang (Standard mittel).
-- Quatschwörter: aus, ein bisschen, viel oder nur Quatsch. Standard: ein bisschen. Ein Stern markiert Quatschwörter.
+- Quatschwörter: aus, ein bisschen, viel oder nur Quatsch. Standard: ein bisschen. Ein Stern markiert Quatschwörter. Echte Wörter und Quatschwörter nutzen dieselben blauen und roten Silben.
 
 Passt kein echtes Wort und fehlen Vokal oder Konsonant, zeigt Kito einen Hinweis. Sonst füllen Quatschwörter auf.
 
 ## Zahnputz
 
-![Zahnputz: Start, 0:40, 1:50, fertig](docs/zahnputz_preview.png)
+![Zahnputz: Start, Kauflächen, Innen, Außen, Cheer](docs/zahnputz_preview.png)
 
-Nach dem Wetter kommt der Zahnputz-Timer. Nach kurzer Startkarte zählt Kito 3-2-1 und dann 3 Minuten. In der Mitte sitzt ein Gebiss mit Katzenohren. Die Zahnbürste zeigt den Bereich, der gerade dran ist: oben links, oben rechts, unten links, unten rechts, je 45 Sekunden. Die aktiven Zähne leuchten, die Bürste wackelt leicht. Der Balken am Displayrand wird im Uhrzeigersinn weniger, bis bei 0:00 nichts mehr übrig ist. Die Restzeit steht klein oben. Kurzer Klick während der Laufzeit pausiert. Langer Klick öffnet weiter die Spielauswahl. Nach dem Ende feiert die LED und Kito zeigt wieder die Augen.
+Nach dem Wetter kommt der Zahnputz-Timer. Die Seite zeigt nur das Gebiss, die Zahnbürste und den Randbalken, ohne Schrift und ohne Countdownzahl. Das Putzen startet sofort und läuft 3 Minuten: zuerst die Kauflächen, dann innen, dann außen, jeweils 30 Sekunden oben und 30 Sekunden unten. Für Kauflächen und Innen ist das Gebiss offen, für Außen geschlossen. Die Zahnbürste sitzt bei den Kauflächen auf den Zähnen, innen im offenen Mund und außen vor den geschlossenen Zähnen. Die aktiven Zähne leuchten, die Bürste wackelt leicht. Der Balken am Displayrand wird im Uhrzeigersinn weniger. Das Putzen startet sofort und läuft ohne Pause durch alle Bereiche. Ein kurzer Klick bricht ab und geht zu den Augen, auch während der Cheer-Animation. Langer Klick öffnet die Spielauswahl, 15 Sekunden halten öffnet das Setup, wie auf den anderen Seiten. Nach dem Ende läuft eine der Cheer-Animationen, dann zeigt Kito wieder die Augen.
 
 ## Mathespiel
 

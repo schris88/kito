@@ -43,6 +43,9 @@
 #include "fonts/ReadingFont98.h"
 #include "fonts/ReadingFont84.h"
 #include "fonts/ReadingFont70.h"
+#include "fonts/ReadingFont64.h"
+#include "fonts/ReadingFont42.h"
+#include "lese_font.h"
 #include "fonts/MathFont.h"
 
 // ================== EINSTELLUNGEN ==================
@@ -77,6 +80,7 @@ enum WetterTyp {
 
 // Explicit Prototypes (enum-typed params must not rely on auto-prototypes)
 void fachFarben(Fach f, uint16_t &bg, uint16_t &border);
+bool quatschPasstInRand();
 void zeichneFachKarte(Fach f, uint8_t anzahl, int x, int y, int w, int h);
 WetterTyp bestimmeWetterTyp(int c, float temp, bool isDay);
 const char* wetterTypName(WetterTyp typ);
@@ -144,8 +148,6 @@ const unsigned long SETUP_HINT_MS      = 3000;
 const unsigned long SETUP_EXIT_MS      = 1400;
 const unsigned long LESE_ZIEL_MS       = 10UL * 60UL * 1000UL;
 const int           MATHE_GAP          = 6;
-const int           MATHE_MAX_W        = 292;
-const int           RAND_INSET         = 14;
 const unsigned long NACHT_WACH_MS      = 60000;
 
 static bool zeitVor(unsigned long jetzt, unsigned long ziel) {
@@ -549,6 +551,7 @@ int cheerDeck[CHEER_ANZAHL];
 int cheerPos = CHEER_ANZAHL;
 int letzterCheer = -1;
 bool lesespielCheer = false;
+bool zahnCheerLaeuft = false;
 const char* kitoName = "";
 bool kitoOffen = false;
 unsigned long naechsterFrame = 0;
@@ -712,10 +715,16 @@ bool sollQuatsch() {
 void naechstesWort() {
   aktuellesQuatsch = false;
   if (leseHinweis) return;
-  if (sollQuatsch() && cfgNeuesQuatsch()) {
-    aktuellesQuatsch = true;
-    Serial.printf("Quatsch: %s\n", quatschWort);
-    return;
+  if (sollQuatsch()) {
+    for (int versuch = 0; versuch < 12; versuch++) {
+      if (!cfgNeuesQuatsch()) break;
+      int links, rechts;
+      if (quatschPasstInRand()) {
+        aktuellesQuatsch = true;
+        Serial.printf("Quatsch: %s\n", quatschWort);
+        return;
+      }
+    }
   }
   if (wortDeckLen <= 0) {
     leseHinweis = true;
@@ -827,28 +836,89 @@ void zeichneLeseHinweis() {
   zeichneLeseBalken(millis(), true);
 }
 
+static const LeseFont LESE_FONTS[] = {
+  { &ReadingFont116, 85, 6, 10, 26, 3 },
+  { &ReadingFont98,  72, 6, 10, 26, 3 },
+  { &ReadingFont84,  62, 5, 10, 25, 3 },
+  { &ReadingFont70,  52, 4, 10, 24, 3 },
+  { &ReadingFont64,  46, 4, 8, 20, 2 },
+  { &ReadingFont42,  29, 3, 6, 14, 2 },
+};
+static const int LESE_FONT_N = sizeof(LESE_FONTS) / sizeof(LESE_FONTS[0]);
+
+// Ink span of one syllable, relative to the text cursor. Includes glyph overhang.
+void leseSilbeTinte(const GFXfont* f, const char* utf8, int &links, int &rechts, int &advance) {
+  char latin[16];
+  leseNachLatin1(utf8, latin, sizeof(latin));
+  int cursor = 0;
+  links = 0;
+  rechts = 0;
+  bool da = false;
+  for (int i = 0; latin[i]; i++) {
+    uint8_t c = (uint8_t)latin[i];
+    if (c < f->first || c > f->last) continue;
+    const GFXglyph &g = f->glyph[c - f->first];
+    int l = cursor + g.xOffset;
+    int r = l + (int)g.width;
+    if (!da) { links = l; rechts = r; da = true; }
+    else {
+      if (l < links) links = l;
+      if (r > rechts) rechts = r;
+    }
+    cursor += g.xAdvance;
+  }
+  advance = cursor;
+  if (!da) { links = 0; rechts = 0; }
+}
+
+// Left and right ink of the whole syllable line, including the syllable arcs.
+void leseZeileTinte(const LeseFont &lf, const char* const* syl, uint8_t nSyl, int &links, int &rechts) {
+  int cursor = 0;
+  links = 0;
+  rechts = 0;
+  bool da = false;
+  for (uint8_t i = 0; i < nSyl; i++) {
+    int sl, sr, adv;
+    leseSilbeTinte(lf.font, syl[i], sl, sr, adv);
+    int l = cursor + sl;
+    int r = cursor + sr;
+    if (adv > 4) {
+      int al = cursor + 4 - lf.arcRadius;
+      int ar = cursor + adv - 4 + lf.arcRadius;
+      if (al < l) l = al;
+      if (ar > r) r = ar;
+    }
+    if (!da) { links = l; rechts = r; da = true; }
+    else {
+      if (l < links) links = l;
+      if (r > rechts) rechts = r;
+    }
+    cursor += adv + lf.sylGap;
+  }
+}
+
+bool quatschPasstInRand() {
+  int links, rechts;
+  leseZeileTinte(LESE_FONTS[LESE_FONT_N - 1], quatschPtr, quatschN, links, rechts);
+  return rechts - links <= LESE_SAFE_R - LESE_SAFE_L + 1;
+}
+
+int leseFontFuerZeile(const char* const* syl, uint8_t nSyl) {
+  int safeW = LESE_SAFE_R - LESE_SAFE_L + 1;
+  for (int fi = 0; fi < LESE_FONT_N; fi++) {
+    int links, rechts;
+    leseZeileTinte(LESE_FONTS[fi], syl, nSyl, links, rechts);
+    if (rechts - links <= safeW) return fi;
+  }
+  return LESE_FONT_N - 1;
+}
+
 void zeichneWort() {
   if (leseHinweis) {
     zeichneLeseHinweis();
     return;
   }
   gfx->fillScreen(SCHWARZ);
-
-  struct LeseFont {
-    const GFXfont* font;
-    int capH;
-    int sylGap;
-    int arcGap;
-    int arcDepth;
-    int arcRadius;
-  };
-  static const LeseFont LESE_FONTS[] = {
-    { &ReadingFont116, 85, 6, 10, 26, 3 },
-    { &ReadingFont98,  72, 6, 10, 26, 3 },
-    { &ReadingFont84,  62, 5, 10, 25, 3 },
-    { &ReadingFont70,  52, 4, 10, 24, 3 },
-  };
-  const int NUM_FONTS = sizeof(LESE_FONTS) / sizeof(LESE_FONTS[0]);
 
   const char* syl[4];
   uint8_t nSyl = 0;
@@ -861,35 +931,26 @@ void zeichneWort() {
     for (uint8_t i = 0; i < nSyl; i++) syl[i] = w.s[i];
   }
 
-  int chosen = NUM_FONTS - 1;
-  int sylW[4] = {0, 0, 0, 0};
-  int totalW = 0;
-
-  for (int fi = 0; fi < NUM_FONTS; fi++) {
-    int wSum = 0;
-    for (int i = 0; i < nSyl; i++) {
-      char latin[16];
-      leseNachLatin1(syl[i], latin, sizeof(latin));
-      sylW[i] = fontTextAdvance(LESE_FONTS[fi].font, latin);
-      wSum += sylW[i];
-    }
-    wSum += (nSyl - 1) * LESE_FONTS[fi].sylGap;
-    totalW = wSum;
-    if (wSum <= 320 - 2 * RAND_INSET || fi == NUM_FONTS - 1) {
-      chosen = fi;
-      break;
-    }
-  }
-
+  int chosen = leseFontFuerZeile(syl, nSyl);
   const LeseFont &lf = LESE_FONTS[chosen];
+  int sylW[4] = {0, 0, 0, 0};
+  for (int i = 0; i < nSyl; i++) {
+    int sl, sr, adv;
+    leseSilbeTinte(lf.font, syl[i], sl, sr, adv);
+    sylW[i] = adv;
+  }
+  int links, rechts;
+  leseZeileTinte(lf, syl, nSyl, links, rechts);
+  int inkW = rechts - links;
   int totalH = lf.capH + lf.arcGap + lf.arcDepth + lf.arcRadius;
-  int topY = max(8, (172 - totalH) / 2);
+  int topY = max(16, (172 - totalH) / 2);
   int baseY = topY + lf.capH;
-  int curX = max(RAND_INSET, (320 - totalW) / 2);
+  int curX = (320 - inkW) / 2 - links;
+  if (curX + links < LESE_SAFE_L) curX = LESE_SAFE_L - links;
+  if (curX + rechts - 1 > LESE_SAFE_R) curX = LESE_SAFE_R - rechts + 1;
 
   for (int i = 0; i < nSyl; i++) {
-    uint16_t col = aktuellesQuatsch ? rgb(255, 196, 70)
-                                    : ((i % 2 == 0) ? SILBE_BLAU : SILBE_ROT);
+    uint16_t col = (i % 2 == 0) ? SILBE_BLAU : SILBE_ROT;
     lesePrint(lf.font, curX, baseY, syl[i], col);
     zeichneSilbenbogen(curX + 4, curX + sylW[i] - 4, baseY + lf.arcGap, lf.arcDepth, col, lf.arcRadius);
     curX += sylW[i] + lf.sylGap;
@@ -980,14 +1041,16 @@ void zeichneMathe() {
   const GFXfont* font = &MathFont;
   int capH = MATH_CAP_H;
   int totalW = matheGleichungBreite(font, aktuelleMathe, matheAufgedeckt);
-  if (totalW > MATHE_MAX_W) {
+  if (totalW > (LESE_SAFE_R - LESE_SAFE_L + 1)) {
     font = &FreeSansBold24pt7b;
     capH = 35;
     totalW = matheGleichungBreite(font, aktuelleMathe, matheAufgedeckt);
   }
 
   int baseY = (172 + capH) / 2;
-  int x = max(RAND_INSET, (320 - totalW) / 2);
+  int x = (320 - totalW) / 2;
+  if (x < LESE_SAFE_L) x = LESE_SAFE_L;
+  if (x + totalW - 1 > LESE_SAFE_R) x = LESE_SAFE_R - totalW + 1;
 
   uint16_t cA  = matheAufgedeckt ? rgb(70, 220, 120) : rgb(80, 185, 255);
   uint16_t cOp = matheAufgedeckt ? rgb(70, 220, 120) : rgb(255, 214, 90);
@@ -1725,6 +1788,7 @@ void seiteWechseln(int s) {
   if (istNacht() && nachtWach) nachtWachSeit = seiteSeit;
   seiteDirty = true;
   lesespielCheer = false;
+  zahnCheerLaeuft = false;
   if (seite != WETTER) {
     wetterDemoTyp = -1;
     wetterLedReset();
@@ -2179,8 +2243,7 @@ void loop() {
         Serial.println("Kito aufgeweckt!");
       } else if (seite == ZAHNPUTZ) {
         if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
-        if (zahnKurzerKlick(jetzt)) seiteWechseln(AUGEN);
-        else seiteDirty = true;
+        seiteWechseln(AUGEN);
       } else {
         if (istNacht()) { nachtWach = true; nachtWachSeit = jetzt; }
         if (seite == AUGEN)      seiteWechseln(PLAN);
@@ -2235,8 +2298,10 @@ void loop() {
   }
   if (seite == ZAHNPUTZ) {
     zahnTickState(jetzt);
-    if (zahnPhase == ZAHN_FERTIG && jetzt - zahnPhaseSeit >= ZAHN_FERTIG_MS) {
-      seiteWechseln(AUGEN);
+    if (zahnPhase == ZAHN_FERTIG && !zahnCheerLaeuft) {
+      zahnCheerLaeuft = true;
+      starteRegenbogen();
+      starteKito(naechsterCheer());
     }
   }
   if ((seite == LESESPIEL || seite == MATHESPIEL || seite == KATZENSPIEL) &&
@@ -2301,7 +2366,20 @@ void loop() {
       break;
     case ZAHNPUTZ:
       zahnTickState(jetzt);
-      neu = zahnZeichnen(jetzt);
+      if (zahnCheerLaeuft) {
+        if (kitoOffen && !zeitVor(jetzt, naechsterFrame)) {
+          int pause = 50;
+          int mehr = gif.playFrame(false, &pause);
+          naechsterFrame = jetzt + max(pause, 15);
+          neu = true;
+          if (mehr == 0) {
+            zahnCheerLaeuft = false;
+            seiteWechseln(AUGEN);
+          }
+        }
+      } else {
+        neu = zahnZeichnen(jetzt);
+      }
       break;
     case LESESPIEL:
     case MATHESPIEL:
@@ -2377,7 +2455,7 @@ void loop() {
     setupHintShown = false;
     edgeProgressInvalidate();
     seiteDirty = true;
-    if (seite == ZAHNPUTZ) zahnSzeneDa = false;
+    if (seite == ZAHNPUTZ && !zahnCheerLaeuft) zahnSzeneDa = false;
     if (seite == AUGEN) starteKito(kitoName[0] ? kitoName : KITO_IDLE);
     neu = true;
   }

@@ -4,7 +4,7 @@
 #include <math.h>
 
 // Tooth-brushing timer page. Drawn into the existing 320x172 canvas.
-// The panel itself is 172x320; the cat UI stays landscape like the other pages.
+// No text: only the mouth, the brush, and the edge progress bar.
 
 extern Arduino_Canvas *gfx;
 extern const uint16_t SCHWARZ;
@@ -16,38 +16,35 @@ extern bool setupHoldAktiv;
 #endif
 
 enum ZahnPhase : uint8_t {
-  ZAHN_IDLE = 0,
-  ZAHN_COUNT = 1,
-  ZAHN_LAUF = 2,
-  ZAHN_FERTIG = 3
+  ZAHN_LAUF = 0,
+  ZAHN_FERTIG = 1
 };
 
-static ZahnPhase zahnPhase = ZAHN_IDLE;
+// 0 Kauflächen oben, 1 Kauflächen unten, 2 Innen oben, 3 Innen unten,
+// 4 Außen oben, 5 Außen unten. Each step lasts 30 s.
+static const int ZAHN_SCHRITTE = 6;
+static const unsigned long ZAHN_SCHRITT_MS = 30000;
+
+static ZahnPhase zahnPhase = ZAHN_LAUF;
 static unsigned long zahnPhaseSeit = 0;
 static unsigned long zahnLaufStart = 0;
-static unsigned long zahnPauseSeit = 0;
-static unsigned long zahnPauseSumme = 0;
-static bool zahnPausiert = false;
-static int zahnLetzteSek = -1;
 static int zahnLetzterRing = -1;
 static int zahnLetztePhase = -1;
-static int zahnLetzteQ = -1;
+static int zahnLetzterSchritt = -1;
 static int zahnLetzteWobble = 99;
-static bool zahnLetztePause = false;
 static unsigned long zahnLetzteZeichnung = 0;
 static bool zahnSzeneDa = false;
 static uint8_t zahnLedR = 0, zahnLedG = 0, zahnLedB = 0;
 
-static const unsigned long ZAHN_IDLE_MS = 1400;
-static const unsigned long ZAHN_COUNT_MS = 3000;
 static const unsigned long ZAHN_DAUER_MS = 180000;
-static const unsigned long ZAHN_FERTIG_MS = 4500;
 
-// Landscape layout. Time stays in the top strip, inside the edge timer.
 static const int ZAHN_CX = 160;
+static const int ZAHN_N = 8;
+static const int ZAHN_TW = 10;
+static const int ZAHN_GAP = 1;
 
 inline bool zahnLaeuftGerade() {
-  return zahnPhase == ZAHN_COUNT || zahnPhase == ZAHN_LAUF || zahnPhase == ZAHN_FERTIG;
+  return zahnPhase == ZAHN_LAUF || zahnPhase == ZAHN_FERTIG;
 }
 
 inline void zahnLed(uint8_t r, uint8_t g, uint8_t b) {
@@ -57,315 +54,213 @@ inline void zahnLed(uint8_t r, uint8_t g, uint8_t b) {
 }
 
 inline void zahnStartSeite(unsigned long jetzt) {
-  zahnPhase = ZAHN_IDLE;
+  zahnPhase = ZAHN_LAUF;
   zahnPhaseSeit = jetzt;
-  zahnLaufStart = 0;
-  zahnPauseSeit = 0;
-  zahnPauseSumme = 0;
-  zahnPausiert = false;
-  zahnLetzteSek = -1;
+  zahnLaufStart = jetzt;
   zahnLetzterRing = -1;
   zahnLetztePhase = -1;
-  zahnLetzteQ = -1;
+  zahnLetzterSchritt = -1;
   zahnLetzteWobble = 99;
-  zahnLetztePause = false;
   zahnLetzteZeichnung = 0;
   zahnSzeneDa = false;
   zahnLed(0, 0, 0);
 }
 
 inline void zahnStop() {
-  zahnPhase = ZAHN_IDLE;
-  zahnPausiert = false;
+  zahnPhase = ZAHN_LAUF;
   zahnSzeneDa = false;
   zahnLed(0, 0, 0);
 }
 
 inline unsigned long zahnRestMs(unsigned long jetzt) {
   if (zahnPhase != ZAHN_LAUF) return ZAHN_DAUER_MS;
-  unsigned long pause = zahnPauseSumme;
-  if (zahnPausiert) pause += jetzt - zahnPauseSeit;
-  unsigned long elapsed = jetzt - zahnLaufStart - pause;
+  unsigned long elapsed = jetzt - zahnLaufStart;
   if (elapsed >= ZAHN_DAUER_MS) return 0;
   return ZAHN_DAUER_MS - elapsed;
 }
 
 inline void zahnTickState(unsigned long jetzt) {
-  if (zahnPhase == ZAHN_IDLE && jetzt - zahnPhaseSeit >= ZAHN_IDLE_MS) {
-    zahnPhase = ZAHN_COUNT;
-    zahnPhaseSeit = jetzt;
-  } else if (zahnPhase == ZAHN_COUNT && jetzt - zahnPhaseSeit >= ZAHN_COUNT_MS) {
-    zahnPhase = ZAHN_LAUF;
-    zahnLaufStart = jetzt;
-    zahnPauseSumme = 0;
-    zahnPausiert = false;
-  } else if (zahnPhase == ZAHN_LAUF && !zahnPausiert && zahnRestMs(jetzt) == 0) {
+  if (zahnPhase == ZAHN_LAUF && zahnRestMs(jetzt) == 0) {
     zahnPhase = ZAHN_FERTIG;
     zahnPhaseSeit = jetzt;
   }
 }
 
-// Short press: idle -> leave page (caller). Running -> pause/resume. Done -> leave.
-inline int zahnKurzerKlick(unsigned long jetzt) {
-  if (zahnPhase == ZAHN_IDLE) return 1;
-  if (zahnPhase == ZAHN_FERTIG) return 1;
-  if (zahnPhase == ZAHN_LAUF) {
-    if (!zahnPausiert) {
-      zahnPausiert = true;
-      zahnPauseSeit = jetzt;
-    } else {
-      zahnPauseSumme += jetzt - zahnPauseSeit;
-      zahnPausiert = false;
-    }
-    return 0;
-  }
-  return 0;
-}
-
 static uint16_t zahnBg() { return rgb(8, 16, 28); }
 
-static int zahnQuadrantJetzt(unsigned long jetzt) {
+static int zahnSchrittJetzt(unsigned long jetzt) {
   if (zahnPhase != ZAHN_LAUF) return -1;
   unsigned long rest = zahnRestMs(jetzt);
   unsigned long elapsed = ZAHN_DAUER_MS - rest;
-  int q = (int)(elapsed / 45000UL);
-  if (q > 3) q = 3;
-  return q;
+  int s = (int)(elapsed / ZAHN_SCHRITT_MS);
+  if (s >= ZAHN_SCHRITTE) s = ZAHN_SCHRITTE - 1;
+  return s;
+}
+
+static bool zahnOffen(int schritt) {
+  return schritt < 4;
 }
 
 static int zahnWobble(unsigned long jetzt) {
-  if (zahnPhase != ZAHN_LAUF || zahnPausiert) return 0;
+  if (zahnPhase != ZAHN_LAUF) return 0;
   return (int)(sinf(jetzt / 90.0f) * 3.0f);
 }
 
-static void zahnOhren() {
-  uint16_t fell = rgb(255, 168, 72);
-  uint16_t rosa = rgb(255, 140, 150);
-  gfx->fillTriangle(112, 68, 124, 36, 146, 66, fell);
-  gfx->fillTriangle(208, 68, 196, 36, 174, 66, fell);
-  gfx->fillTriangle(120, 62, 126, 44, 138, 62, rosa);
-  gfx->fillTriangle(200, 62, 194, 44, 182, 62, rosa);
+static int zahnLinks() {
+  int rowW = ZAHN_N * ZAHN_TW + (ZAHN_N - 1) * ZAHN_GAP;
+  return ZAHN_CX - rowW / 2;
 }
 
-static void zahnSchnurrhaare() {
-  uint16_t col = rgb(255, 220, 180);
-  gfx->drawLine(78, 90, 112, 96, col);
-  gfx->drawLine(76, 104, 112, 104, col);
-  gfx->drawLine(78, 118, 112, 112, col);
-  gfx->drawLine(242, 90, 208, 96, col);
-  gfx->drawLine(244, 104, 208, 104, col);
-  gfx->drawLine(242, 118, 208, 112, col);
-}
-
-static void zahnEinZahn(int x, int y, int w, int h, bool aktiv) {
+static void zahnFront(int x, int y, int w, int h, bool aktiv) {
   uint16_t fuell = aktiv ? rgb(120, 220, 255) : rgb(236, 242, 248);
   uint16_t rand = aktiv ? rgb(230, 250, 255) : rgb(176, 192, 208);
   gfx->fillRoundRect(x, y, w, h, 3, fuell);
   gfx->drawRoundRect(x, y, w, h, 3, rand);
-  if (aktiv) {
-    gfx->fillCircle(x + w / 2, y + 4, 1, WEISS);
-    gfx->drawPixel(x + 2, y + h - 4, WEISS);
-  }
 }
 
-// q < 0: no active quadrant. fertig lights every tooth.
-static void zahnGebiss(int q, bool fertig) {
-  uint16_t lippe = rgb(255, 138, 148);
+static void zahnKau(int x, int y, int w, int h, bool aktiv) {
+  uint16_t fuell = aktiv ? rgb(90, 210, 255) : rgb(214, 226, 236);
+  uint16_t rand = aktiv ? rgb(230, 250, 255) : rgb(160, 180, 198);
+  gfx->fillRoundRect(x, y, w, h, 2, fuell);
+  gfx->drawRoundRect(x, y, w, h, 2, rand);
+  gfx->drawFastHLine(x + 2, y + h / 2, w - 4, aktiv ? rgb(40, 120, 160) : rgb(176, 192, 208));
+}
+
+// schritt < 0: idle mouth, no highlight. fertig lights every tooth.
+static void zahnGebiss(int schritt, bool fertig) {
+  uint16_t lippe = rgb(232, 112, 128);
   uint16_t zahnfleisch = rgb(236, 108, 126);
   uint16_t mund = rgb(78, 28, 46);
+  bool offen = fertig || schritt < 0 || zahnOffen(schritt);
+  bool obenAktiv = fertig || schritt == 0 || schritt == 2 || schritt == 4;
+  bool untenAktiv = fertig || schritt == 1 || schritt == 3 || schritt == 5;
+  int left = zahnLinks();
 
-  zahnOhren();
-  gfx->fillRoundRect(104, 62, 112, 86, 32, lippe);
-  gfx->fillRoundRect(114, 72, 92, 66, 24, mund);
-  gfx->fillRoundRect(118, 74, 84, 26, 10, zahnfleisch);
-  gfx->fillRoundRect(118, 110, 84, 24, 10, zahnfleisch);
-
-  const int tw = 9;
-  const int gap = 1;
-  const int n = 8;
-  const int rowW = n * tw + (n - 1) * gap;
-  const int left = ZAHN_CX - rowW / 2;
-  for (int i = 0; i < n; i++) {
-    int x = left + i * (tw + gap);
-    bool obenAktiv = fertig;
-    bool untenAktiv = fertig;
-    if (!fertig && q == 0) obenAktiv = i < 4;
-    if (!fertig && q == 1) obenAktiv = i >= 4;
-    if (!fertig && q == 2) untenAktiv = i < 4;
-    if (!fertig && q == 3) untenAktiv = i >= 4;
-    zahnEinZahn(x, 78, tw, 18, obenAktiv);
-    zahnEinZahn(x, 112, tw, 17, untenAktiv);
-  }
-  if (fertig) {
-    gfx->fillCircle(132, 70, 2, rgb(255, 236, 120));
-    gfx->fillCircle(188, 70, 2, rgb(180, 230, 255));
-    gfx->fillCircle(160, 138, 2, rgb(255, 236, 120));
-  }
-  zahnSchnurrhaare();
-}
-
-static void zahnBuerste(int q, int wobble) {
-  if (q < 0) q = 0;
-  int hx = (q == 0 || q == 2) ? 108 : 192;
-  int hy = (q <= 1) ? 80 : 114;
-  hx += wobble;
-  uint16_t griff = rgb(64, 176, 255);
-  uint16_t borste = rgb(170, 226, 255);
-  if (q == 0 || q == 2) {
-    gfx->fillRoundRect(hx - 28, hy + 8, 30, 6, 2, griff);
-    gfx->fillRoundRect(hx - 2, hy, 20, 18, 4, WEISS);
-    gfx->fillRect(hx + 2, hy + 3, 4, 12, borste);
-    gfx->fillRect(hx + 10, hy + 3, 4, 12, borste);
+  if (offen) {
+    gfx->fillRoundRect(100, 30, 120, 122, 28, lippe);
+    gfx->fillRoundRect(112, 40, 96, 102, 22, mund);
+    gfx->fillRoundRect(116, 42, 88, 18, 8, zahnfleisch);
+    gfx->fillRoundRect(116, 122, 88, 16, 8, zahnfleisch);
+    for (int i = 0; i < ZAHN_N; i++) {
+      int x = left + i * (ZAHN_TW + ZAHN_GAP);
+      zahnFront(x, 48, ZAHN_TW, 12, obenAktiv);
+      zahnKau(x - 1, 58, ZAHN_TW + 2, 16, obenAktiv);
+      zahnKau(x - 1, 100, ZAHN_TW + 2, 16, untenAktiv);
+      zahnFront(x, 114, ZAHN_TW, 12, untenAktiv);
+    }
   } else {
-    gfx->fillRoundRect(hx + 18, hy + 8, 30, 6, 2, griff);
-    gfx->fillRoundRect(hx, hy, 20, 18, 4, WEISS);
-    gfx->fillRect(hx + 4, hy + 3, 4, 12, borste);
-    gfx->fillRect(hx + 12, hy + 3, 4, 12, borste);
+    gfx->fillRoundRect(100, 40, 120, 104, 28, lippe);
+    gfx->fillRoundRect(112, 50, 96, 84, 22, mund);
+    gfx->fillRoundRect(116, 52, 88, 20, 8, zahnfleisch);
+    gfx->fillRoundRect(116, 112, 88, 16, 8, zahnfleisch);
+    for (int i = 0; i < ZAHN_N; i++) {
+      int x = left + i * (ZAHN_TW + ZAHN_GAP);
+      zahnFront(x, 64, ZAHN_TW, 26, obenAktiv);
+      zahnFront(x, 90, ZAHN_TW, 26, untenAktiv);
+    }
   }
 }
 
-static void zahnKopfzeile(const char* zeit, const char* hinweis, uint16_t hinweisCol) {
-  gfx->fillRect(36, 14, 248, 20, zahnBg());
-  gfx->setFont(NULL);
-  gfx->setTextSize(2);
-  gfx->setTextColor(WEISS);
-  int zeitW = (int)strlen(zeit) * 12;
-  gfx->setCursor((320 - zeitW) / 2, 16);
-  gfx->print(zeit);
-  if (hinweis && hinweis[0]) {
-    gfx->setTextSize(1);
-    gfx->setTextColor(hinweisCol);
-    gfx->setCursor(18, 20);
-    gfx->print(hinweis);
+static void zahnBuersteKopf(int x, int y, bool quer) {
+  uint16_t borste = rgb(170, 226, 255);
+  if (quer) {
+    gfx->fillRoundRect(x, y, 28, 14, 3, WEISS);
+    gfx->fillRect(x + 4, y + 3, 4, 8, borste);
+    gfx->fillRect(x + 12, y + 3, 4, 8, borste);
+    gfx->fillRect(x + 20, y + 3, 4, 8, borste);
+  } else {
+    gfx->fillRoundRect(x, y, 16, 22, 3, WEISS);
+    gfx->fillRect(x + 3, y + 4, 10, 3, borste);
+    gfx->fillRect(x + 3, y + 10, 10, 3, borste);
+    gfx->fillRect(x + 3, y + 16, 10, 3, borste);
   }
 }
 
-static const char* zahnHinweis(int q) {
-  if (q == 0) return "oben links";
-  if (q == 1) return "oben rechts";
-  if (q == 2) return "unten links";
-  if (q == 3) return "unten rechts";
-  return "";
+// Brush pose differs by surface: on the chewing face, inside the open mouth, or in front.
+static void zahnBuerste(int schritt, int wobble) {
+  if (schritt < 0) schritt = 0;
+  uint16_t griff = rgb(64, 176, 255);
+  int w = wobble;
+  if (schritt == 0) {
+    gfx->fillRoundRect(74 + w, 64, 40, 6, 2, griff);
+    zahnBuersteKopf(112 + w, 60, true);
+  } else if (schritt == 1) {
+    gfx->fillRoundRect(74 + w, 106, 40, 6, 2, griff);
+    zahnBuersteKopf(112 + w, 102, true);
+  } else if (schritt == 2) {
+    gfx->fillRoundRect(156 + w, 84, 6, 30, 2, griff);
+    zahnBuersteKopf(148 + w, 74, false);
+  } else if (schritt == 3) {
+    gfx->fillRoundRect(156 + w, 60, 6, 30, 2, griff);
+    zahnBuersteKopf(148 + w, 88, false);
+  } else if (schritt == 4) {
+    gfx->fillRoundRect(196 + w, 74, 46, 6, 2, griff);
+    zahnBuersteKopf(168 + w, 66, true);
+  } else {
+    gfx->fillRoundRect(196 + w, 102, 46, 6, 2, griff);
+    zahnBuersteKopf(168 + w, 94, true);
+  }
 }
 
-static void zahnMundNeu(int q, bool fertig, int wobble, bool mitBuerste) {
-  // Mouth box only: ears, lips, teeth, whiskers, brush. Edge bar and header stay.
-  gfx->fillRect(72, 34, 176, 122, zahnBg());
-  zahnGebiss(q, fertig);
-  if (mitBuerste) zahnBuerste(q < 0 ? 1 : q, wobble);
+static void zahnMundNeu(int schritt, bool fertig, int wobble, bool mitBuerste) {
+  gfx->fillRect(68, 26, 184, 132, zahnBg());
+  zahnGebiss(schritt, fertig);
+  if (mitBuerste) zahnBuerste(schritt < 0 ? 0 : schritt, wobble);
 }
 
 inline bool zahnZeichnen(unsigned long jetzt) {
-  int sek = -1;
-  int ringKey = 120;
-  int q = -1;
-  if (zahnPhase == ZAHN_COUNT) {
-    sek = 3 - (int)((jetzt - zahnPhaseSeit) / 1000);
-    if (sek < 1) sek = 1;
-  } else if (zahnPhase == ZAHN_LAUF) {
-    unsigned long rest = zahnRestMs(jetzt);
-    sek = (int)((rest + 999) / 1000);
-    ringKey = edgeSteps((float)rest / (float)ZAHN_DAUER_MS);
-    q = zahnQuadrantJetzt(jetzt);
+  int ringKey = EDGE_N;
+  int schritt = zahnSchrittJetzt(jetzt);
+  if (zahnPhase == ZAHN_LAUF) {
+    ringKey = edgeSteps((float)zahnRestMs(jetzt) / (float)ZAHN_DAUER_MS);
   } else if (zahnPhase == ZAHN_FERTIG) {
     ringKey = 0;
-    sek = 0;
-  } else {
-    ringKey = EDGE_N;
-    sek = 180;
   }
 
   int wobble = zahnWobble(jetzt);
-  bool anim = (zahnPhase == ZAHN_LAUF && !zahnPausiert) || zahnPhase == ZAHN_FERTIG;
+  bool anim = zahnPhase == ZAHN_LAUF;
   bool phaseNeu = !zahnSzeneDa || zahnLetztePhase != (int)zahnPhase;
-  bool qNeu = zahnLetzteQ != q || zahnLetztePause != zahnPausiert;
+  bool schrittNeu = zahnLetzterSchritt != schritt;
   bool ringNeu = zahnLetzterRing != ringKey;
-  bool sekNeu = zahnLetzteSek != sek;
   bool pinselNeu = anim && wobble != zahnLetzteWobble && (jetzt - zahnLetzteZeichnung >= 40);
 
-  if (!phaseNeu && !qNeu && !ringNeu && !sekNeu && !pinselNeu) {
-    if (zahnPhase == ZAHN_FERTIG) {
-      uint8_t phase = (uint8_t)((jetzt / 120) % 6);
-      static const uint8_t cols[6][3] = {
-        {80, 0, 0}, {80, 40, 0}, {70, 70, 0}, {0, 80, 0}, {0, 30, 80}, {70, 0, 70}
-      };
-      zahnLed(cols[phase][0], cols[phase][1], cols[phase][2]);
-    }
-    return false;
-  }
+  if (!phaseNeu && !schrittNeu && !ringNeu && !pinselNeu) return false;
 
   if (phaseNeu) {
     gfx->fillScreen(zahnBg());
     float anteil = (zahnPhase == ZAHN_FERTIG) ? 0.0f : 1.0f;
     if (zahnPhase == ZAHN_LAUF) anteil = (float)zahnRestMs(jetzt) / (float)ZAHN_DAUER_MS;
-    uint16_t ringCol = zahnPausiert ? rgb(255, 190, 70) : rgb(70, 210, 255);
+    uint16_t ringCol = rgb(70, 210, 255);
     if (zahnPhase == ZAHN_FERTIG) ringCol = rgb(120, 255, 170);
     if (!setupHoldAktiv) {
       edgeProgressInvalidate();
       drawEdgeProgress(anteil, ringCol, true);
     }
     bool fertig = zahnPhase == ZAHN_FERTIG;
-    int zeigeQ = (zahnPhase == ZAHN_LAUF) ? q : -1;
-    zahnGebiss(zeigeQ, fertig);
-    if (zahnPhase == ZAHN_LAUF) zahnBuerste(q, wobble);
-    else if (zahnPhase == ZAHN_COUNT) zahnBuerste(0, 0);
-
-    if (zahnPhase == ZAHN_IDLE) {
-      zahnKopfzeile("3:00", "gleich gehts los", rgb(160, 200, 220));
-      zahnLed(20, 40, 50);
-    } else if (zahnPhase == ZAHN_COUNT) {
-      char buf[4];
-      snprintf(buf, sizeof(buf), "%d", sek);
-      zahnKopfzeile(buf, "", WEISS);
-      zahnLed(40, 30, 10);
-    } else if (zahnPhase == ZAHN_FERTIG) {
-      zahnKopfzeile("0:00", "Fertig!", rgb(120, 255, 170));
-    } else {
-      char zeit[8];
-      snprintf(zeit, sizeof(zeit), "%d:%02d", sek / 60, sek % 60);
-      zahnKopfzeile(zeit, zahnPausiert ? "Pause" : zahnHinweis(q),
-                    zahnPausiert ? rgb(255, 200, 80) : rgb(170, 210, 230));
-    }
+    int zeige = (zahnPhase == ZAHN_LAUF) ? schritt : -1;
+    zahnGebiss(zeige, fertig);
+    if (zahnPhase == ZAHN_LAUF) zahnBuerste(schritt < 0 ? 0 : schritt, wobble);
     zahnSzeneDa = true;
   } else {
-    if (qNeu || pinselNeu) {
+    if (schrittNeu || pinselNeu) {
       bool fertig = zahnPhase == ZAHN_FERTIG;
-      int zeigeQ = (zahnPhase == ZAHN_LAUF) ? q : -1;
-      bool pinsel = zahnPhase == ZAHN_LAUF || zahnPhase == ZAHN_IDLE || zahnPhase == ZAHN_COUNT;
-      zahnMundNeu(zeigeQ, fertig, wobble, pinsel && zahnPhase == ZAHN_LAUF);
+      int zeige = (zahnPhase == ZAHN_LAUF) ? schritt : -1;
+      zahnMundNeu(zeige, fertig, wobble, zahnPhase == ZAHN_LAUF);
       if (!setupHoldAktiv) {
         float anteil = 1.0f;
         uint16_t ringCol = rgb(70, 210, 255);
         if (zahnPhase == ZAHN_LAUF) {
           anteil = (float)zahnRestMs(jetzt) / (float)ZAHN_DAUER_MS;
-          if (zahnPausiert) ringCol = rgb(255, 190, 70);
         } else if (zahnPhase == ZAHN_FERTIG) {
           anteil = 0.0f;
           ringCol = rgb(120, 255, 170);
         }
         drawEdgeProgress(anteil, ringCol, true);
       }
-      if (qNeu && zahnPhase == ZAHN_LAUF) {
-        char zeit[8];
-        snprintf(zeit, sizeof(zeit), "%d:%02d", sek / 60, sek % 60);
-        zahnKopfzeile(zeit, zahnPausiert ? "Pause" : zahnHinweis(q),
-                      zahnPausiert ? rgb(255, 200, 80) : rgb(170, 210, 230));
-      }
     }
     if (ringNeu && zahnPhase == ZAHN_LAUF && !setupHoldAktiv) {
       float anteil = (float)zahnRestMs(jetzt) / (float)ZAHN_DAUER_MS;
-      uint16_t ringCol = zahnPausiert ? rgb(255, 190, 70) : rgb(70, 210, 255);
-      drawEdgeProgress(anteil, ringCol, true);
-    }
-    if (sekNeu && zahnPhase == ZAHN_LAUF) {
-      char zeit[8];
-      snprintf(zeit, sizeof(zeit), "%d:%02d", sek / 60, sek % 60);
-      zahnKopfzeile(zeit, zahnPausiert ? "Pause" : zahnHinweis(q),
-                    zahnPausiert ? rgb(255, 200, 80) : rgb(170, 210, 230));
-    } else if (sekNeu && zahnPhase == ZAHN_COUNT) {
-      char buf[4];
-      snprintf(buf, sizeof(buf), "%d", sek);
-      zahnKopfzeile(buf, "", WEISS);
+      drawEdgeProgress(anteil, rgb(70, 210, 255), true);
     }
   }
 
@@ -373,20 +268,12 @@ inline bool zahnZeichnen(unsigned long jetzt) {
     float anteil = (float)zahnRestMs(jetzt) / (float)ZAHN_DAUER_MS;
     uint8_t glow = (uint8_t)(18 + anteil * 30);
     zahnLed(0, glow, glow + 10);
-  } else if (zahnPhase == ZAHN_FERTIG) {
-    uint8_t phase = (uint8_t)((jetzt / 120) % 6);
-    static const uint8_t cols[6][3] = {
-      {80, 0, 0}, {80, 40, 0}, {70, 70, 0}, {0, 80, 0}, {0, 30, 80}, {70, 0, 70}
-    };
-    zahnLed(cols[phase][0], cols[phase][1], cols[phase][2]);
   }
 
   zahnLetztePhase = (int)zahnPhase;
-  zahnLetzteSek = sek;
   zahnLetzterRing = ringKey;
-  zahnLetzteQ = q;
+  zahnLetzterSchritt = schritt;
   zahnLetzteWobble = wobble;
-  zahnLetztePause = zahnPausiert;
   zahnLetzteZeichnung = jetzt;
   return true;
 }

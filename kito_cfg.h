@@ -25,7 +25,12 @@ static const uint64_t LESE_MASK_WEITERE =
     (1ULL << LU_C) | (1ULL << LU_Q) | (1ULL << LU_V) |
     (1ULL << LU_X) | (1ULL << LU_Y) | (1ULL << LU_SS);
 static const uint64_t LESE_MASK_KARTE = ((1ULL << LU_C) - 1ULL);
-static const uint64_t LESE_MASK_DEFAULT = LESE_MASK_KARTE;  // fresh: chart on, Weitere off
+// Fresh device, and the portal preselection until something is saved:
+// vowels O I U A E and consonants M L S W R N P. Saved NVS values stay unchanged.
+static const uint64_t LESE_MASK_DEFAULT =
+    (1ULL << LU_O) | (1ULL << LU_I) | (1ULL << LU_U) | (1ULL << LU_A) | (1ULL << LU_E) |
+    (1ULL << LU_M) | (1ULL << LU_L) | (1ULL << LU_S) | (1ULL << LU_W) | (1ULL << LU_R) |
+    (1ULL << LU_N) | (1ULL << LU_P);
 
 uint64_t cfgLeseMask = LESE_MASK_DEFAULT;
 uint8_t cfgSilbenMin = 1;
@@ -374,6 +379,19 @@ inline void cfgBaueSilbe(char* dst, uint8_t art) {
   dst[o] = 0;
 }
 
+inline bool cfgQuatschInMaske() {
+  if (quatschN < cfgSilbenMin || quatschN > cfgSilbenMax) return false;
+  for (uint8_t i = 0; i < quatschN; i++) {
+    uint8_t u[12];
+    int n = cfgParseUnits(quatschSyl[i], u, 12);
+    if (n <= 0) return false;
+    for (int k = 0; k < n; k++) if (!cfgUnitAn(u[k])) return false;
+    uint8_t art = cfgSilbenArtVon(quatschSyl[i]);
+    if (art == 255 || art > cfgSilbenArt) return false;
+  }
+  return true;
+}
+
 inline bool cfgNeuesQuatsch() {
   if (!cfgQuatschMoeglich()) return false;
   uint8_t nmin = cfgSilbenMin, nmax = cfgSilbenMax;
@@ -398,6 +416,7 @@ inline bool cfgNeuesQuatsch() {
     if (!quatschWort[0]) continue;
     if (cfgQuatschBlacklisted(quatschWort)) continue;
     if (letztesQuatsch[0] && strcmp(letztesQuatsch, quatschWort) == 0) continue;
+    if (!cfgQuatschInMaske()) continue;
     strncpy(letztesQuatsch, quatschWort, sizeof(letztesQuatsch) - 1);
     letztesQuatsch[sizeof(letztesQuatsch) - 1] = 0;
     return true;
