@@ -17,10 +17,10 @@ Aktuelles Gerät im Video: [Kito auf Google Photos](https://photos.app.goo.gl/P9
 - **Animierte Augen + Nachtmodus:** 14 Anime-Katzenaugen (`idle`, `blink2`, `happy`, `sleepy`, `wow`, `sleep`, `startup` plus 7 Belohnungsclips). Ab 20:00–07:00 schläft Kito mit gedimmtem Display; ein kurzer Klick weckt sie.
 - **Stundenplan:** Icon-Karten für Klasse 1b, nach 14:00 der Plan für morgen.
 - **Wetter:** Vollflächige animierte Katzenaugen mit Wetter-Accessoires, Tageshöchstwert als kompakte Pille oben rechts, Live-Szenen über Open-Meteo, passende RGB-LED (`GPIO8`).
-- **10-Minuten-Lesespiel:** über 1200 deutsche Silbenwörter mit Silbenbögen, gefiltert nach den Einheiten der Schreib-Ufo-Tafel. Quatschwörter können beigemischt werden. Alle 5 Wörter gibt es eine Cheer-Animation. Der Balken oben füllt sich in 10 Minuten.
+- **10-Minuten-Lesespiel:** über 1200 deutsche Silbenwörter mit Silbenbögen, gefiltert nach den Einheiten der Schreib-Ufo-Tafel. Quatschwörter können beigemischt werden. Alle 5 Wörter gibt es eine Cheer-Animation. Ein Balken am Displayrand füllt sich im Uhrzeigersinn in 10 Minuten.
 - **Mathespiel:** Aufgaben aus dem Portal bzw. den Defaults in [`mathe.h`](mathe.h). Erster kurzer Klick zeigt die Lösung, der nächste kurze Klick holt die nächste Aufgabe. Details unten.
 - **Katzenspiel:** Laufspiel in [`katzenspiel.h`](katzenspiel.h). Die Katze springt über Wollknäule und Vögel. Details unten.
-- **Zahnputz-Timer:** nach dem Wetter. 3-2-1, dann 3 Minuten mit Ring, der weniger wird.
+- **Zahnputz-Timer:** nach dem Wetter. 3-2-1, dann 3 Minuten. Ein Gebiss zeigt den Bereich, die Zahnbürste sitzt darauf, und der Randbalken wird im Uhrzeigersinn weniger.
 - **Ohr-Taste:** Das linke Ohr drückt `BOOT` (`GPIO9`). Kurz wechselt Augen → Stundenplan → Wetter → Zahnputz. Lang (≥ 700 ms) öffnet die textfreie Spielauswahl. **15 Sekunden halten** öffnet das Setup-Portal erneut.
 - **WLAN-Setup-Portal:** Beim ersten Start öffnet Kito **Kito-Setup**. Handy verbinden, QR-Code scannen, SSID + Passwort eintragen. Im selben Portal stellen Eltern Lesen und Mathe ein. Werte liegen danach im NVS. Gespeichertes WLAN bleibt erhalten, außer es wird neu eingetragen. Ein leeres Passwortfeld überschreibt das alte Passwort nicht.
 - **WLAN-Abschaltung:** Sobald Uhrzeit/Datum (NTP) und das Open-Meteo-Wetter geladen sind, schaltet Kito das WLAN automatisch ab (`WIFI_OFF`), um Akku zu sparen. Zeit und Wetter bleiben bis zum nächsten Neustart erhalten.
@@ -35,7 +35,7 @@ Bedienung zum Ausdrucken: [`kito-bedienung.pdf`](kito-bedienung.pdf). Die PDF be
 Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
 
 - **Kurzer Klick** wechselt den Bildschirm: Augen → Stundenplan → Wetter → Zahnputz → Augen. Stundenplan und Wetter kehren nach 30 Sekunden zu den Augen zurück. Der Zahnputz-Timer läuft weiter und kehrt erst nach dem Ende zu den Augen zurück.
-- **15 Sekunden halten** aus jedem normalen Bildschirm (auch in Spielen, Auswahl und Nachtmodus) öffnet das Setup-Portal. Ab etwa 3 Sekunden zeigt ein Balken die Restzeit. Loslassen vorher bricht ab. Die langen Klicks für Auswahl und Spielende bleiben erhalten, weil der 15-Sekunden-Druck weitergezählt wird.
+- **15 Sekunden halten** aus jedem normalen Bildschirm (auch in Spielen, Auswahl und Nachtmodus) öffnet das Setup-Portal. Ab etwa 3 Sekunden zeigt der Randbalken den Fortschritt, die Restsekunden stehen in der Mitte. Loslassen vorher bricht ab. Die langen Klicks für Auswahl und Spielende bleiben erhalten, weil der 15-Sekunden-Druck weitergezählt wird.
 - **Langer Klick** (≥ 700 ms) öffnet die **textfreie Spielauswahl** mit drei Symbolkarten: Buch mit Silbenbögen (Lesen), `+ − =` (Mathe), Katze über einem Wollknäuel (Katzenspiel). Beim Öffnen ist die Lesekarte markiert.
 - In der Auswahl wechselt ein **kurzer Klick** die markierte Karte (Lesen → Mathe → Katzenspiel → Lesen). Ein **langer Klick** (≥ 700 ms) startet den gewählten Modus. Ohne Druck kehrt die Auswahl nach 15 Sekunden zu den Augen zurück.
 - Im Lese- und Mathespiel beendet ein langer Klick (≥ 700 ms) den Modus. Im Katzenspiel muss der lange Klick **1,4 s** gehalten werden, damit ein Sprung das Spiel nicht beendet.
@@ -45,6 +45,8 @@ Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
 ## Lesespiel
 
 ![Lesen: echtes Wort und Quatschwort mit Stern](docs/lese_preview.png)
+
+![10-Minuten-Randbalken bei 95 % und 100 %](docs/timer_edge_preview.png)
 
 Die Wortliste steht in [`woerter.h`](woerter.h) und wird mit [`tools/build_woerter.py`](tools/build_woerter.py) erzeugt. [`tools/check_woerter.py`](tools/check_woerter.py) prüft die Silbentrennung und zählt Treffer für Beispiel-Einstellungen.
 
@@ -58,9 +60,9 @@ Passt kein echtes Wort und fehlen Vokal oder Konsonant, zeigt Kito einen Hinweis
 
 ## Zahnputz
 
-![Zahnputz: Start, halb, kurz vor Ende, fertig](docs/zahnputz_preview.png)
+![Zahnputz: Start, 0:40, 1:50, fertig](docs/zahnputz_preview.png)
 
-Nach dem Wetter kommt der Zahnputz-Timer. Nach kurzer Startkarte zählt Kito 3-2-1 und dann 3 Minuten. Der Ring wird weniger, die Restzeit steht groß daneben. Alle 45 Sekunden wechselt der Bereichshinweis. Kurzer Klick während der Laufzeit pausiert. Langer Klick öffnet weiter die Spielauswahl. Nach dem Ende feiert die LED und Kito zeigt wieder die Augen.
+Nach dem Wetter kommt der Zahnputz-Timer. Nach kurzer Startkarte zählt Kito 3-2-1 und dann 3 Minuten. In der Mitte sitzt ein Gebiss mit Katzenohren. Die Zahnbürste zeigt den Bereich, der gerade dran ist: oben links, oben rechts, unten links, unten rechts, je 45 Sekunden. Die aktiven Zähne leuchten, die Bürste wackelt leicht. Der Balken am Displayrand wird im Uhrzeigersinn weniger, bis bei 0:00 nichts mehr übrig ist. Die Restzeit steht klein oben. Kurzer Klick während der Laufzeit pausiert. Langer Klick öffnet weiter die Spielauswahl. Nach dem Ende feiert die LED und Kito zeigt wieder die Augen.
 
 ## Mathespiel
 
@@ -79,7 +81,7 @@ Eltern stellen im Handy-Portal (oder als Default in [`mathe.h`](mathe.h)) ein:
 
 Weitere Regeln: Minus wird nie negativ, Malaufgaben nutzen Faktoren ab 1, Division nur ganzzahlig. Zahlenraum im Portal: 5, 10, 20, 50 oder 100. Mindestens eine Rechenart muss an sein. Die Werte überleben einen Neustart und brauchen kein neues Flashen.
 
-Auf dem Display steht die Aufgabe groß, rechts zuerst `?`. Der **erste kurze Klick** deckt die Lösung auf (die ganze Gleichung wird grün). Der **nächste kurze Klick** holt die nächste Aufgabe. Alle 5 gelösten Aufgaben gibt es eine Cheer-Animation mit Regenbogen-LED. Der schmale Balken oben füllt sich in 10 Minuten, wie im Lesespiel.
+Auf dem Display steht die Aufgabe groß, rechts zuerst `?`. Der **erste kurze Klick** deckt die Lösung auf (die ganze Gleichung wird grün). Der **nächste kurze Klick** holt die nächste Aufgabe. Alle 5 gelösten Aufgaben gibt es eine Cheer-Animation mit Regenbogen-LED. Der Randbalken füllt sich in 10 Minuten, wie im Lesespiel.
 
 ## Katzenspiel
 

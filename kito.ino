@@ -10,7 +10,7 @@
   Lesespiel: kurz = naechstes Wort. Mathespiel: 1. kurz = Loesung, 2. kurz = naechste Aufgabe.
   Katzenspiel: Druck springt, kurz bei Game Over startet neu, lang (1,4 s) beendet.
   Langer Klick im Spiel beendet es. 180 s / 3 Min. Timeout. Auswahl: 15 s Timeout.
-  Spielmodus: schmaler Balken oben, volle Breite, fuellt sich in 10 Minuten. Cheer-Animation darf ihn ueberdecken.
+  Spielmodus: farbiger Balken am Displayrand, im Uhrzeigersinn ab oben Mitte, fuellt sich in 10 Minuten.
   Stundenplan Klasse 1b (ab 14 Uhr der von morgen), Wortschatz in woerter.h, Mathe in mathe.h.
   WLAN: fresh flash -> Setup-Portal. Display: 1. WLAN Kito-Setup  2. QR auf http://192.168.4.1
         (SSID+Passwort, gespeichert in NVS, beim naechsten Start wiederverwendet).
@@ -120,6 +120,7 @@ const uint16_t GELB    = rgb(255, 200, 40);
 const uint16_t BLAU    = rgb(80, 150, 255);
 
 #include "katzenspiel.h"
+#include "kito_edge.h"
 #include "zahnputz.h"
 
 const char* TAGE[7] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
@@ -129,6 +130,7 @@ int spielWahl = 0;  // 0 Deutsch, 1 Mathe, 2 Spiel
 unsigned long seiteSeit = 0;
 unsigned long leseStart = 0;
 int leseBalkenGezeichnet = -1;
+bool setupHoldAktiv = false;
 bool seiteDirty = true;
 
 const unsigned long DEBOUNCE_MS         = 40;
@@ -142,8 +144,8 @@ const unsigned long SETUP_HINT_MS      = 3000;
 const unsigned long SETUP_EXIT_MS      = 1400;
 const unsigned long LESE_ZIEL_MS       = 10UL * 60UL * 1000UL;
 const int           MATHE_GAP          = 6;
-const int           MATHE_MAX_W        = 308;
-const int           LESE_BALKEN_H      = 4;
+const int           MATHE_MAX_W        = 292;
+const int           RAND_INSET         = 14;
 const unsigned long NACHT_WACH_MS      = 60000;
 
 static bool zeitVor(unsigned long jetzt, unsigned long ziel) {
@@ -799,19 +801,20 @@ void zeichneSilbenbogen(int x1, int x2, int topY, int depth, uint16_t col, int r
   }
 }
 
-int leseBalkenPx(unsigned long jetzt) {
+float leseFortschritt(unsigned long jetzt) {
   unsigned long dt = jetzt - leseStart;
-  if (dt >= LESE_ZIEL_MS) return 320;
-  return (int)((dt * 320UL) / LESE_ZIEL_MS);
+  if (dt >= LESE_ZIEL_MS) return 1.0f;
+  return (float)dt / (float)LESE_ZIEL_MS;
 }
 
-void zeichneLeseBalken(unsigned long jetzt) {
-  int px = leseBalkenPx(jetzt);
-  gfx->fillRect(0, 0, 320, LESE_BALKEN_H, rgb(36, 36, 44));
-  if (px > 0) {
-    gfx->fillRect(0, 0, px, LESE_BALKEN_H, px >= 320 ? rgb(70, 210, 110) : rgb(255, 196, 40));
-  }
-  leseBalkenGezeichnet = px;
+bool zeichneLeseBalken(unsigned long jetzt, bool frisch) {
+  if (setupHoldAktiv) return false;
+  float f = leseFortschritt(jetzt);
+  if (frisch) edgeProgressInvalidate();
+  uint16_t col = (f >= 1.0f) ? rgb(70, 210, 110) : rgb(255, 196, 40);
+  bool neu = drawEdgeProgress(f, col, false);
+  leseBalkenGezeichnet = edgeSteps(f);
+  return neu;
 }
 
 void zeichneLeseHinweis() {
@@ -821,6 +824,7 @@ void zeichneLeseHinweis() {
   textMitte("Buchstaben am Handy", 96, 1, GRAU);
   textMitte("einstellen", 114, 1, GRAU);
   textMitte("Ohr halten: Setup", 146, 1, BLAU);
+  zeichneLeseBalken(millis(), true);
 }
 
 void zeichneWort() {
@@ -871,7 +875,7 @@ void zeichneWort() {
     }
     wSum += (nSyl - 1) * LESE_FONTS[fi].sylGap;
     totalW = wSum;
-    if (wSum <= 306 || fi == NUM_FONTS - 1) {
+    if (wSum <= 320 - 2 * RAND_INSET || fi == NUM_FONTS - 1) {
       chosen = fi;
       break;
     }
@@ -881,7 +885,7 @@ void zeichneWort() {
   int totalH = lf.capH + lf.arcGap + lf.arcDepth + lf.arcRadius;
   int topY = max(8, (172 - totalH) / 2);
   int baseY = topY + lf.capH;
-  int curX = max(4, (320 - totalW) / 2);
+  int curX = max(RAND_INSET, (320 - totalW) / 2);
 
   for (int i = 0; i < nSyl; i++) {
     uint16_t col = aktuellesQuatsch ? rgb(255, 196, 70)
@@ -893,13 +897,13 @@ void zeichneWort() {
 
   if (aktuellesQuatsch) {
     // Small star: parents can see it is a nonsense word, children just see a mark.
-    int sx = 304, sy = 16;
+    int sx = 286, sy = 28;
     gfx->fillTriangle(sx, sy - 6, sx - 3, sy + 2, sx + 3, sy + 2, rgb(255, 214, 90));
     gfx->fillTriangle(sx, sy + 6, sx - 3, sy - 2, sx + 3, sy - 2, rgb(255, 214, 90));
   }
 
   gfx->setFont(NULL);
-  zeichneLeseBalken(millis());
+  zeichneLeseBalken(millis(), true);
 }
 
 // ---------- Mathespiel ----------
@@ -983,7 +987,7 @@ void zeichneMathe() {
   }
 
   int baseY = (172 + capH) / 2;
-  int x = max(4, (320 - totalW) / 2);
+  int x = max(RAND_INSET, (320 - totalW) / 2);
 
   uint16_t cA  = matheAufgedeckt ? rgb(70, 220, 120) : rgb(80, 185, 255);
   uint16_t cOp = matheAufgedeckt ? rgb(70, 220, 120) : rgb(255, 214, 90);
@@ -1025,7 +1029,7 @@ void zeichneMathe() {
   }
 
   gfx->setFont(NULL);
-  zeichneLeseBalken(millis());
+  zeichneLeseBalken(millis(), true);
 }
 
 void zeichneSpielKarte(int x, int y, int w, int h, uint16_t accent, uint16_t fill, bool gewaehlt) {
@@ -2209,14 +2213,7 @@ void loop() {
 
   static bool setupHoldFired = false;
   static bool setupHintShown = false;
-  if (btnStable == HIGH) {
-    setupHoldFired = false;
-    if (setupHintShown) {
-      setupHintShown = false;
-      seiteDirty = true;
-      if (seite == AUGEN) starteKito(kitoName[0] ? kitoName : KITO_IDLE);
-    }
-  }
+  if (btnStable == HIGH) setupHoldFired = false;
   if (btnStable == LOW && !setupHoldFired && jetzt - btnPressStart >= SETUP_HOLD_MS) {
     setupHoldFired = true;
     btnLongHandled = true;
@@ -2252,6 +2249,9 @@ void loop() {
 
   if (requestSetup) {
     requestSetup = false;
+    edgeProgressInvalidate();
+    drawEdgeProgress(1.0f, rgb(80, 190, 255), false);
+    gfx->flush();
     wlanAbgeschaltet = false;
     runSetupPortal();
     WiFi.mode(WIFI_STA);
@@ -2288,6 +2288,7 @@ void loop() {
   regenbogenTick(jetzt);
   serialTick(jetzt);
 
+  setupHoldAktiv = btnStable == LOW && jetzt - btnPressStart >= SETUP_HINT_MS;
   bool neu = false;
   switch (seite) {
     case AUGEN:   neu = kitoTick(); break;
@@ -2305,7 +2306,6 @@ void loop() {
     case LESESPIEL:
     case MATHESPIEL:
       if (lesespielCheer) {
-        // Cheer-GIF darf den 10-Minuten-Balken ueberdecken; der Balken kommt mit der naechsten Aufgabe zurueck.
         if (kitoOffen && !zeitVor(jetzt, naechsterFrame)) {
           int pause = 50;
           int mehr = gif.playFrame(false, &pause);
@@ -2315,6 +2315,8 @@ void loop() {
             lesespielCheer = false;
             seiteDirty = true;
             seiteSeit = jetzt;
+          } else if (!setupHoldAktiv) {
+            zeichneLeseBalken(jetzt, true);
           }
         }
       } else if (seiteDirty) {
@@ -2322,8 +2324,7 @@ void loop() {
         else                    zeichneMathe();
         seiteDirty = false;
         neu = true;
-      } else if (leseBalkenPx(jetzt) != leseBalkenGezeichnet) {
-        zeichneLeseBalken(jetzt);
+      } else if (zeichneLeseBalken(jetzt, false)) {
         neu = true;
       }
       break;
@@ -2339,33 +2340,46 @@ void loop() {
       katzeLedTick(jetzt);
       break;
   }
-  if (btnStable == LOW && jetzt - btnPressStart >= SETUP_HINT_MS) {
+  if (setupHoldAktiv) {
+    if (neu) {
+      edgeProgressInvalidate();
+      setupHintShown = false;
+    }
     unsigned long held = jetzt - btnPressStart;
     int rest = (int)((SETUP_HOLD_MS - held + 999) / 1000);
     if (rest < 0) rest = 0;
-    float fill = (float)(held - SETUP_HINT_MS) / (float)(SETUP_HOLD_MS - SETUP_HINT_MS);
+    float fill = (float)held / (float)SETUP_HOLD_MS;
     if (fill > 1) fill = 1;
-    int fillPx = (int)(216 * fill);
     static int hintRest = -1;
-    static int hintFill = -1;
-    if (!setupHintShown || rest != hintRest || fillPx != hintFill) {
+    static int hintStep = -1;
+    int step = edgeSteps(fill);
+    if (!setupHintShown) edgeProgressInvalidate();
+    if (!setupHintShown || rest != hintRest) {
       gfx->fillRoundRect(40, 58, 240, 56, 12, rgb(12, 18, 28));
       gfx->drawRoundRect(40, 58, 240, 56, 12, rgb(255, 196, 70));
-      if (fillPx > 0) gfx->fillRoundRect(52, 92, fillPx, 10, 4, rgb(80, 190, 255));
       gfx->setFont(NULL);
       gfx->setTextSize(1);
       gfx->setTextColor(WEISS);
-      gfx->setCursor(52, 68);
+      gfx->setCursor(52, 78);
       gfx->print("Setup");
       char sec[8];
       snprintf(sec, sizeof(sec), "%d s", rest);
-      gfx->setCursor(230, 68);
+      gfx->setCursor(230, 78);
       gfx->print(sec);
       hintRest = rest;
-      hintFill = fillPx;
       setupHintShown = true;
       neu = true;
     }
+    if (drawEdgeProgress(fill, rgb(80, 190, 255), false)) neu = true;
+    hintStep = step;
+    (void)hintStep;
+  } else if (setupHintShown) {
+    setupHintShown = false;
+    edgeProgressInvalidate();
+    seiteDirty = true;
+    if (seite == ZAHNPUTZ) zahnSzeneDa = false;
+    if (seite == AUGEN) starteKito(kitoName[0] ? kitoName : KITO_IDLE);
+    neu = true;
   }
 
   if (neu) gfx->flush();
