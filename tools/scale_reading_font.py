@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""Build a smaller reading font by scaling ReadingFont70 bitmaps."""
+"""Build smaller reading fonts by scaling ReadingFont70 bitmaps.
+
+The reading fonts are generated from Andika Bold by tools/gen_reading_fonts.py.
+Scaling keeps the tailed lowercase l. Prefer the generator when the TTF is present.
+
+Usage:
+  python3 tools/scale_reading_font.py
+  python3 tools/scale_reading_font.py 56 52 48 42
+"""
 
 from __future__ import annotations
 
 import os
 import re
+import sys
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "fonts", "ReadingFont70.h")
-DST = os.path.join(ROOT, "fonts", "ReadingFont42.h")
-SCALE = 0.58
-NAME = "ReadingFont42"
+SRC_SIZE = 70
 
 
 def load_src():
@@ -73,7 +80,10 @@ def pack(img: Image.Image) -> bytes:
     return bytes(out)
 
 
-def main() -> None:
+def write_font(size: int) -> None:
+    scale = size / SRC_SIZE
+    name = f"ReadingFont{size}"
+    dst = os.path.join(ROOT, "fonts", name + ".h")
     data, glyphs, first, last, yadv = load_src()
     bitmaps = bytearray()
     out_glyphs = []
@@ -82,8 +92,8 @@ def main() -> None:
             out_glyphs.append((len(bitmaps), 0, 0, 0, 0, 0, g["cp"], g["ch"]))
             continue
         src = glyph_image(data, g)
-        nw = max(1, int(round(g["w"] * SCALE)))
-        nh = max(1, int(round(g["h"] * SCALE)))
+        nw = max(1, int(round(g["w"] * scale)))
+        nh = max(1, int(round(g["h"] * scale)))
         scaled = src.resize((nw, nh), Image.Resampling.BOX)
         packed = pack(scaled)
         out_glyphs.append(
@@ -91,9 +101,9 @@ def main() -> None:
                 len(bitmaps),
                 nw,
                 nh,
-                max(1, int(round(g["adv"] * SCALE))),
-                int(round(g["xo"] * SCALE)),
-                int(round(g["yo"] * SCALE)),
+                max(1, int(round(g["adv"] * scale))),
+                int(round(g["xo"] * scale)),
+                int(round(g["yo"] * scale)),
                 g["cp"],
                 g["ch"],
             )
@@ -104,27 +114,33 @@ def main() -> None:
         "#pragma once",
         "#include <Arduino_GFX_Library.h>",
         "",
-        f"const uint8_t {NAME}Bitmaps[] PROGMEM = {{",
+        f"const uint8_t {name}Bitmaps[] PROGMEM = {{",
     ]
     for i in range(0, len(bitmaps), 12):
         chunk = ", ".join(f"0x{b:02X}" for b in bitmaps[i : i + 12])
         lines.append(f"  {chunk},")
     lines.append("};")
     lines.append("")
-    lines.append(f"const GFXglyph {NAME}Glyphs[] PROGMEM = {{")
+    lines.append(f"const GFXglyph {name}Glyphs[] PROGMEM = {{")
     for off, w, h, adv, xo, yo, cp, ch in out_glyphs:
         lines.append(f"  {{ {off:5d}, {w:3d}, {h:3d}, {adv:3d}, {xo:4d}, {yo:4d} }}, // 0x{cp:02X} '{ch}'")
     lines.append("};")
     lines.append("")
-    lines.append(f"const GFXfont {NAME} PROGMEM = {{")
-    lines.append(f"  (uint8_t *){NAME}Bitmaps, (GFXglyph *){NAME}Glyphs,")
-    lines.append(f"  0x{first:02X}, 0x{last:02X}, {max(1, int(round(yadv * SCALE)))}")
+    lines.append(f"const GFXfont {name} PROGMEM = {{")
+    lines.append(f"  (uint8_t *){name}Bitmaps, (GFXglyph *){name}Glyphs,")
+    lines.append(f"  0x{first:02X}, 0x{last:02X}, {max(1, int(round(yadv * scale)))}")
     lines.append("};")
     lines.append("")
-    lines.append(f"// Scaled from ReadingFont70 by {SCALE}")
+    lines.append(f"// Scaled from ReadingFont70 by {scale:.4f}")
     lines.append("")
-    open(DST, "w", encoding="utf-8", newline="\n").write("\n".join(lines))
-    print("wrote", DST, "bytes", len(bitmaps))
+    open(dst, "w", encoding="utf-8", newline="\n").write("\n".join(lines))
+    print("wrote", dst, "bitmap bytes", len(bitmaps))
+
+
+def main() -> None:
+    sizes = [int(a) for a in sys.argv[1:]] or [56, 52, 48, 42]
+    for size in sizes:
+        write_font(size)
 
 
 if __name__ == "__main__":

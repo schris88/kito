@@ -49,7 +49,7 @@ button.sec{background:#2a415c;color:white;border:0;border-radius:12px;padding:10
 <input type="hidden" name="units" id="units">
 <p>Silben pro Wort</p>
 <div class="row">
-<label>min<input name="smin" id="smin" type="number" min="1" max="4" value="1"></label>
+<label>min<input name="smin" id="smin" type="number" min="1" max="4" value="2"></label>
 <label>max<input name="smax" id="smax" type="number" min="1" max="4" value="3"></label>
 </div>
 <label>Silbenlänge

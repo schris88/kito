@@ -177,7 +177,7 @@ def quatsch_moeglich() -> int:
         fold = word.upper()
         return not any(b in fold for b in blocked)
 
-    total = sum(1 for s in syls if allowed(s))
+    total = 0
     for a in syls:
         for b in syls:
             if allowed(a + b):
@@ -219,7 +219,7 @@ def main() -> int:
 
     few = ["M", "L", "A", "O", "I", "E", "U", "N", "R", "S", "T", "H"]
     samples = [
-        ("Werkseinstellung O I U A E + M L S W R N P, 1–3 mittel", mask_from(DEFAULT), 1, 3, "mittel"),
+        ("Werkseinstellung O I U A E + M L S W R N P, 2–3 mittel", mask_from(DEFAULT), 2, 3, "mittel"),
         ("Ganze Tafel an, Weitere aus, 1–3 mittel", mask_from(CHART), 1, 3, "mittel"),
         ("Alles an, 1–3 mittel", mask_from(UNITS), 1, 3, "mittel"),
         ("Wenig Buchstaben ML A O I E U N R S T H, 1–3 mittel", mask_from(few), 1, 3, "mittel"),
@@ -236,7 +236,7 @@ def main() -> int:
     default_mask = mask_from(DEFAULT)
     matched = []
     for parts, _n in words:
-        if not word_matches(parts, default_mask, 1, 3, "mittel"):
+        if not word_matches(parts, default_mask, 2, 3, "mittel"):
             continue
         for syl in parts:
             units = parse_units(syl) or []
@@ -245,7 +245,7 @@ def main() -> int:
         matched.append("-".join(parts))
     print(f"Werkseinstellung: {len(matched)} echte Wörter")
     print("Beispiele:", ", ".join(matched[:10]))
-    print(f"Werkseinstellung: {quatsch_moeglich()} Quatschwörter, 1–3 Silben, mittel")
+    print(f"Werkseinstellung: {quatsch_moeglich()} Quatschwörter, 2–3 Silben, mittel")
 
     if errors:
         print("FEHLER:")

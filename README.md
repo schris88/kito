@@ -50,14 +50,14 @@ Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
 
 ![Märchen und das längste Wort innerhalb des Randbalkens](docs/lese_rand_preview.png)
 
-Die Schriftgröße fällt auf die nächste kleinere Leseschrift, bis die ganze Silbenzeile mit Abstand innerhalb des Randbalkens liegt. [`tools/check_lese_breite.py`](tools/check_lese_breite.py) misst alle Wörter und die Quatschgrenzen.
+Die Leseschrift ist Andika Bold (SIL, SIL Open Font License 1.1, [`fonts/src/OFL.txt`](fonts/src/OFL.txt)). Das kleine l hat einen Fuß, damit es sich vom großen I unterscheidet. Die Schriftgröße ist die größte Leseschrift, deren Silbenzeile mit etwa 8 px Abstand in den Randbalken passt. Zwischen den bisherigen Größen liegen zusätzlich ReadingFont56, ReadingFont52 und ReadingFont48. ReadingFont38 fängt die längsten Wörter auf, die in Andika bei 42 noch zu breit sind. Der Silbenabstand wächst mit der Schrift. [`tools/check_lese_breite.py`](tools/check_lese_breite.py) misst alle Wörter und eine große Quatsch-Stichprobe und schlägt fehl, wenn eine größere Schrift gepasst hätte.
 
 Die Wortliste steht in [`woerter.h`](woerter.h) und wird mit [`tools/build_woerter.py`](tools/build_woerter.py) erzeugt. [`tools/check_woerter.py`](tools/check_woerter.py) prüft die Silbentrennung und zählt Treffer für Beispiel-Einstellungen.
 
 Filter im Portal, gespeichert in NVS `kito_cfg`:
 
 - Einheiten der Schreib-Ufo-Tafel, frei schaltbar. Ein frisches Gerät, und das Portal vor dem ersten Speichern, hat nur die Vokale O I U A E und die Konsonanten M L S W R N P an. Doppellaute, Umlaute, die übrigen Konsonanten und Weitere sind aus. Bereits gespeicherte Geräte behalten ihre Auswahl.
-- Silbenzahl min/max (Standard 1–3) und Silbenart kurz / mittel / lang (Standard mittel).
+- Silbenzahl min/max (Standard 2–3) und Silbenart kurz / mittel / lang (Standard mittel). Einsilbige Wörter fallen in der Werkseinstellung weg. Gespeicherte Werte im NVS bleiben unverändert.
 - Quatschwörter: aus, ein bisschen, viel oder nur Quatsch. Standard: ein bisschen. Echte Wörter und Quatschwörter sehen gleich aus und nutzen dieselben blauen und roten Silben.
 
 Passt kein echtes Wort und fehlen Vokal oder Konsonant, zeigt Kito einen Hinweis. Sonst füllen Quatschwörter auf.

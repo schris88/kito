@@ -44,7 +44,11 @@
 #include "fonts/ReadingFont84.h"
 #include "fonts/ReadingFont70.h"
 #include "fonts/ReadingFont64.h"
+#include "fonts/ReadingFont56.h"
+#include "fonts/ReadingFont52.h"
+#include "fonts/ReadingFont48.h"
 #include "fonts/ReadingFont42.h"
+#include "fonts/ReadingFont38.h"
 #include "lese_font.h"
 #include "fonts/MathFont.h"
 
@@ -836,13 +840,18 @@ void zeichneLeseHinweis() {
   zeichneLeseBalken(millis(), true);
 }
 
+// sylGap scales with the font: about 4 px at ReadingFont70.
 static const LeseFont LESE_FONTS[] = {
-  { &ReadingFont116, 85, 6, 10, 26, 3 },
-  { &ReadingFont98,  72, 6, 10, 26, 3 },
-  { &ReadingFont84,  62, 5, 10, 25, 3 },
-  { &ReadingFont70,  52, 4, 10, 24, 3 },
+  { &ReadingFont116, 83, 7, 10, 26, 3 },
+  { &ReadingFont98,  70, 6, 10, 26, 3 },
+  { &ReadingFont84,  60, 5, 10, 25, 3 },
+  { &ReadingFont70,  51, 4, 10, 24, 3 },
   { &ReadingFont64,  46, 4, 8, 20, 2 },
-  { &ReadingFont42,  29, 3, 6, 14, 2 },
+  { &ReadingFont56,  41, 3, 8, 19, 2 },
+  { &ReadingFont52,  38, 3, 7, 18, 2 },
+  { &ReadingFont48,  35, 3, 7, 16, 2 },
+  { &ReadingFont42,  29, 2, 6, 14, 2 },
+  { &ReadingFont38,  27, 2, 5, 13, 2 },
 };
 static const int LESE_FONT_N = sizeof(LESE_FONTS) / sizeof(LESE_FONTS[0]);
 
