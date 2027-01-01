@@ -78,7 +78,9 @@ Die Einheiten folgen der Karibu-Tafel „Schreib-Ufo“, aber frei schaltbar, oh
 - Doppellaute: AU EI EU
 - Umlaute: Ü Ö Ä
 - Konsonanten: M L S W R F N T H D SCH K Z P G J CH B
-- Weitere (Standard aus): C Q V X Y ß
+- Weitere: C Q V X Y ß
+
+Werkseinstellung, solange nichts gespeichert ist: nur O I U A E und M L S W R N P. Alles andere ist aus. Schon gespeicherte Einstellungen bleiben.
 
 **alle an** / **alle aus** schaltet alles. Ein Wort erscheint nur, wenn jede Einheit an ist. Geprüft wird gierig: zuerst SCH, dann CH, AU, EI, EU, sonst ein Buchstabe. `Schule` braucht SCH, U, L, E. `Eis` braucht EI, S. `Bauch` braucht B, AU, CH. IE ist I plus E.
 
@@ -86,7 +88,7 @@ Zusätzlich:
 
 - **Silben pro Wort:** Minimum und Maximum 1–4, Standard 1–3.
 - **Silbenlänge:** kurz = nur offene Silben wie Ma, O, Schu, Rei. mittel = zusätzlich geschlossene Silben mit einem Endkonsonanten wie Mal, Tisch. lang = auch Konsonantenhäufungen wie Blu, Stra. Ein Dehnungs-h direkt nach dem Vokal zählt nicht als Endkonsonant (`Hah`). Doppelte Konsonanten bleiben in ihrer Silbe (`Son-ne` = `Son` + `ne`).
-- **Quatschwörter:** aus / ein bisschen / viel / nur Quatschwörter. Standard ist ein bisschen (etwa jedes vierte Wort). Ein kleiner Stern oben rechts markiert ein Quatschwort. Wenn zu wenige echte Wörter passen, füllt Kito mit Quatschwörtern auf, sofern mindestens ein Vokal und ein Konsonant an sind. Sonst erscheint ein Hinweis, die Buchstaben am Handy einzustellen.
+- **Quatschwörter:** aus / ein bisschen / viel / nur Quatschwörter. Standard ist ein bisschen (etwa jedes vierte Wort). Ein kleiner Stern oben rechts markiert ein Quatschwort. Die Silben sind wie bei echten Wörtern abwechselnd blau und rot. Wenn zu wenige echte Wörter passen, füllt Kito mit Quatschwörtern auf, sofern mindestens ein Vokal und ein Konsonant an sind. Sonst erscheint ein Hinweis, die Buchstaben am Handy einzustellen.
 
 Die Seite zeigt live, wie viele echte Wörter zur aktuellen Auswahl passen.
 
@@ -108,5 +110,5 @@ Die Taste ist das **Ohr auf der Seite des USB-Steckers**.
 - **Langer Klick** (etwa eine Sekunde) öffnet die **textfreie Spielauswahl** mit drei großen Symbolkarten (Buch + Silbenbögen für Lesen, `+ − =` für Mathe, Katze + Wollknäuel für das Laufspiel). Ein **kurzer Klick** wechselt die markierte Karte. Ein **langer Klick** startet den gewählten Modus.
 - **15 Sekunden halten** öffnet das Setup-Portal. Das geht auch nachts und in den Spielen. Die normalen langen Klicks bleiben, weil Kito den Druck weiterzählt.
 - Im Lesespiel holt ein kurzer Klick das nächste Wort. Im Mathespiel zeigt der erste kurze Klick die Lösung, der nächste kurze Klick die nächste Aufgabe. Im Katzenspiel springt die Katze schon beim Drücken (Tag/Nacht-Wechsel alle 700 Punkte); bei Game Over startet ein kurzer Klick neu. Ein langer Klick beendet jeden Spielmodus (im Katzenspiel 1,4 s halten).
-- **Zahnputz:** Die Seite startet nach kurzer Wartezeit von selbst mit 3-2-1 und dann 3:00. Das Gebiss zeigt mit leuchtenden Zähnen und der Zahnbürste, welcher Bereich dran ist. Der Balken am Displayrand wird im Uhrzeigersinn weniger. Alle 45 Sekunden wechselt der Bereich: oben links, oben rechts, unten links, unten rechts. Ein kurzer Klick während der 3 Minuten pausiert oder setzt fort, damit das Kind nicht versehentlich wegdrückt. Nach „Fertig!“ geht es zurück zu den Augen. Nachts bleibt der Timer hell und wird nicht vom Schlafbild unterbrochen. Auf der Startkarte vor dem Countdown führt ein kurzer Klick zurück zu den Augen.
+- **Zahnputz:** Die Seite startet sofort und zeigt nur das Gebiss, die Zahnbürste und den Randbalken. Es gibt keine Schrift und keine Countdownzahl. Drei Minuten lang wechselt der Bereich alle 30 Sekunden ohne Pause: Kauflächen oben, Kauflächen unten, Innen oben, Innen unten, Außen oben, Außen unten. Bei Kauflächen und Innen ist das Gebiss offen, bei Außen geschlossen. Die Zahnbürste sitzt jeweils auf, in oder vor den Zähnen. Der Balken am Displayrand wird im Uhrzeigersinn weniger. Ein kurzer Klick bricht das Putzen ab und geht zu den Augen, auch während der Cheer-Animation. Langer Klick und 15 Sekunden halten funktionieren wie auf den anderen Seiten. Nach dem Ende läuft eine Cheer-Animation, dann geht es zurück zu den Augen. Nachts bleibt der Timer hell und wird nicht vom Schlafbild unterbrochen.
 - Die PDF [`kito-bedienung.pdf`](kito-bedienung.pdf) beschreibt noch den älteren Lesemodus. Maßgeblich ist diese Anleitung.

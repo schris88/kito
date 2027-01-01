@@ -213,7 +213,7 @@ Ja-ni
 Jo-na
 Jo-nas
 Ju-le
-Ju-lia
+Ju-li-a
 Ka-rin
 Ka-ti
 La-ra
@@ -246,7 +246,7 @@ Mo-ritz
 Ni-klas
 No-ah
 O-skar
-Pa-ul
+Paul
 Phi-lipp
 Ti-mo
 To-bi-as
@@ -264,9 +264,9 @@ Bal-kon
 Ba-na-ne
 Bä-cker
 Bä-ren
-Bau-ch
+Bauch
 Bau-er
-Bau-m
+Baum
 Be-cher
 Bee-re
 Bei-ne
@@ -282,12 +282,12 @@ Bre-zel
 Bril-le
 Brot
 Brü-cke
-Bu-ch
+Buch
 Bü-cher
 Bü-gel
-Bu-rg
-Bu-tter
-Da-ch
+Burg
+But-ter
+Dach
 Da-men
 De-ckel
 De-cke
@@ -314,21 +314,21 @@ E-sel
 Eu-le
 Fa-den
 Fah-ne
-Fah-rrad
+Fahr-rad
 Fal-ter
-Fa-mi-lie
+Fa-mi-li-e
 Far-be
 Far-ben
-Fas-ching
+Fa-sching
 Fe-der
 Fe-der
 Fei-ge
 Fels
 Fens-ter
-Fe-rien
+Fe-ri-en
 Fer-se
 Fes-sel
-Fes-t
+Fest
 Feu-er
 Fie-ber
 Film
@@ -375,7 +375,7 @@ Ham-ster
 Hand
 Ha-se
 Hau-be
-Hau-s
+Haus
 He-bel
 He-fe
 Heft
@@ -405,7 +405,7 @@ I-glu
 Im-ker
 In-sel
 Jacke
-Ja-gd
+Jagd
 Ja-gu-ar
 Jahr
 Ja-cke
@@ -492,7 +492,7 @@ Lied
 Lie-be
 Li-lie
 Li-mo
-Line-al
+Li-ne-al
 Lip-pe
 List
 Loch
@@ -507,7 +507,7 @@ Lurch
 Ma-chen
 Mäd-chen
 Ma-gen
-Mai-s
+Mais
 Ma-le
 Ma-len
 Ma-ma
@@ -554,7 +554,7 @@ Ne-bel
 Nest
 Netz
 Neu
-Neu-n
+neun
 Ni-sche
 No-te
 Nu-del
@@ -565,7 +565,7 @@ O-fen
 Ohr
 O-ma
 O-pa
-O-range
+O-ran-ge
 Ost
 Ot-ter
 Paar
@@ -601,7 +601,7 @@ Plat-te
 Platz
 Po-kal
 Pol
-Po-lice
+Po-li-ce
 Pom-mes
 Po-ny
 Post
@@ -685,7 +685,7 @@ Schei-be
 Sche-re
 Schi
 Schiff
-Schil-d
+Schild
 Schirm
 Schlaf
 Schlan-ge
@@ -708,7 +708,7 @@ See-hund
 Se-gel
 Se-hen
 Sei-fe
-Sei-l
+Seil
 Sei-te
 Senf
 Ses-sel
@@ -717,7 +717,7 @@ Sie-ben
 Sil-ber
 Sin-gen
 Sit-zen
-Ska-t
+Skat
 Socke
 So-fa
 Sohn
@@ -776,12 +776,12 @@ Tau-cher
 Tee
 Teich
 Teig
-Tei-l
+Teil
 Tel-ler
 Tem-pel
 Tep-pich
 The-ke
-Tie-r
+Tier
 Tiger
 Tin-te
 Tisch
@@ -867,7 +867,7 @@ Wur-zel
 Zahl
 Zahn
 Zan-ge
-Zau-n
+Zaun
 Ze-bra
 Zeh
 Zehn
@@ -890,7 +890,7 @@ Zucker
 Zug
 Zun-ge
 Zwei
-Zwer-g
+Zwerg
 Zwie-bel
 Zylin-der
 gut
@@ -1601,9 +1601,15 @@ Strauß
 
 # Explicit syllable splits for words that were listed without hyphens.
 SPLITS = {
+    "reisen": "rei-sen",
+    "scheune": "Scheu-ne",
+    "beule": "Beu-le",
+    "dame": "Da-me",
+    "julia": "Ju-li-a",
+    "paul": "Paul",
     "biene": "Bie-ne",
     "brot": "Brot",
-    "buch": "Bu-ch",
+    "buch": "Buch",
     "burg": "Burg",
     "butter": "But-ter",
     "dach": "Dach",
@@ -1858,7 +1864,7 @@ SPLITS = {
     "clown": "Clown",
     "cello": "Cel-lo",
     "couch": "Couch",
-    "creme": "Creme",
+    "creme": "Cre-me",
     "chor": "Chor",
     "chaos": "Cha-os",
     "christ": "Christ",
@@ -2805,7 +2811,7 @@ Tan-te
 On-kel
 Bru-der
 Schwes-ter
-Fa-mi-lie
+Fa-mi-li-e
 Freun-din
 Freund
 Leh-re-rin
@@ -2818,7 +2824,7 @@ Map-pe
 Ta-fel
 Krei-de
 Schwamm
-Line-al
+Li-ne-al
 Sche-re
 Klei-ber
 Kleb-stoff
@@ -3347,22 +3353,25 @@ def letters_key(word: str) -> str:
     return word.replace("-", "").replace(" ", "").casefold()
 
 
+# casefold turns ß into ss, so SPLITS keys must be normalized the same way as lookups.
+SPLITS_BY_KEY = {letters_key(k): v for k, v in SPLITS.items()}
+
+
 def parse_entry(raw: str) -> list[str] | None:
     s = raw.strip()
     if not s or s.startswith("#"):
         return None
-    if "-" in s:
+    key = letters_key(s)
+    mapped = SPLITS_BY_KEY.get(key)
+    if mapped:
+        if "-" in mapped:
+            parts = [p for p in mapped.split("-") if p]
+        else:
+            parts = [mapped]
+    elif "-" in s:
         parts = [p for p in s.split("-") if p]
     else:
-        key = letters_key(s)
-        mapped = SPLITS.get(key)
-        if mapped:
-            if "-" in mapped:
-                parts = [p for p in mapped.split("-") if p]
-            else:
-                parts = [mapped]
-        else:
-            parts = [s]
+        parts = [s]
     if not (1 <= len(parts) <= 4):
         return None
     word = "".join(parts)

@@ -19,7 +19,8 @@ SHEET = (18, 18, 22)
 GLASS_R = 23
 CX = 160
 EDGE_N = 900
-EDGE_ARC = math.pi * 16.0 / 2.0
+EDGE_R = 19.0
+EDGE_ARC = math.pi * EDGE_R / 2.0
 EDGE_TOP_R = 136.0
 EDGE_SIDE = 125.0
 EDGE_BOTTOM = 273.0
@@ -45,33 +46,33 @@ def edge_point(d):
 
     def arc(cx, cy, a0, sweep, u):
         a = a0 + sweep * u
-        return round(cx + math.cos(a) * 16.0), round(cy + math.sin(a) * 16.0)
+        return round(cx + math.cos(a) * EDGE_R), round(cy + math.sin(a) * EDGE_R)
 
     if d < EDGE_TOP_R:
-        return round(160.0 + d), 7
+        return round(160.0 + d), 4
     d -= EDGE_TOP_R
     if d < EDGE_ARC:
         return arc(296, 23, -math.pi / 2, math.pi / 2, d / EDGE_ARC)
     d -= EDGE_ARC
     if d < EDGE_SIDE:
-        return 312, round(23.0 + d)
+        return 316, round(23.0 + d)
     d -= EDGE_SIDE
     if d < EDGE_ARC:
         return arc(296, 148, 0.0, math.pi / 2, d / EDGE_ARC)
     d -= EDGE_ARC
     if d < EDGE_BOTTOM:
-        return round(296.0 - d), 164
+        return round(296.0 - d), 168
     d -= EDGE_BOTTOM
     if d < EDGE_ARC:
         return arc(23, 148, math.pi / 2, math.pi / 2, d / EDGE_ARC)
     d -= EDGE_ARC
     if d < EDGE_SIDE:
-        return 7, round(148.0 - d)
+        return 4, round(148.0 - d)
     d -= EDGE_SIDE
     if d < EDGE_ARC:
         return arc(23, 23, math.pi, math.pi / 2, d / EDGE_ARC)
     d -= EDGE_ARC
-    return round(23.0 + d), 7
+    return round(23.0 + d), 4
 
 
 def edge_steps(fraction):
@@ -108,109 +109,113 @@ def mask_corners(img):
     return img
 
 
-def ears(draw):
-    fell = (255, 168, 72)
-    rosa = (255, 140, 150)
-    draw.polygon([(112, 68), (124, 36), (146, 66)], fill=fell)
-    draw.polygon([(208, 68), (196, 36), (174, 66)], fill=fell)
-    draw.polygon([(120, 62), (126, 44), (138, 62)], fill=rosa)
-    draw.polygon([(200, 62), (194, 44), (182, 62)], fill=rosa)
+N_TEETH = 8
+TW = 10
+TGAP = 1
 
 
-def whiskers(draw):
-    col = (255, 220, 180)
-    draw.line((78, 90, 112, 96), fill=col)
-    draw.line((76, 104, 112, 104), fill=col)
-    draw.line((78, 118, 112, 112), fill=col)
-    draw.line((242, 90, 208, 96), fill=col)
-    draw.line((244, 104, 208, 104), fill=col)
-    draw.line((242, 118, 208, 112), fill=col)
+def tooth_left():
+    row_w = N_TEETH * TW + (N_TEETH - 1) * TGAP
+    return CX - row_w // 2
 
 
-def tooth(draw, x, y, w, h, aktiv):
+def front(draw, x, y, w, h, aktiv):
     fill = (120, 220, 255) if aktiv else (236, 242, 248)
     edge = (230, 250, 255) if aktiv else (176, 192, 208)
     draw.rounded_rectangle((x, y, x + w - 1, y + h - 1), 3, fill=fill, outline=edge)
-    if aktiv:
-        draw.ellipse((x + w // 2 - 1, y + 3, x + w // 2 + 1, y + 5), fill=(255, 255, 255))
 
 
-def gebiss(draw, q, fertig):
-    ears(draw)
-    draw.rounded_rectangle((104, 62, 216, 148), 32, fill=(255, 138, 148))
-    draw.rounded_rectangle((114, 72, 206, 138), 24, fill=(78, 28, 46))
-    draw.rounded_rectangle((118, 74, 202, 100), 10, fill=(236, 108, 126))
-    draw.rounded_rectangle((118, 110, 202, 134), 10, fill=(236, 108, 126))
-    tw, gap, n = 9, 1, 8
-    row_w = n * tw + (n - 1) * gap
-    left = CX - row_w // 2
-    for i in range(n):
-        x = left + i * (tw + gap)
-        oben = fertig
-        unten = fertig
-        if not fertig and q == 0:
-            oben = i < 4
-        if not fertig and q == 1:
-            oben = i >= 4
-        if not fertig and q == 2:
-            unten = i < 4
-        if not fertig and q == 3:
-            unten = i >= 4
-        tooth(draw, x, 78, tw, 18, oben)
-        tooth(draw, x, 112, tw, 17, unten)
-    if fertig:
-        draw.ellipse((130, 68, 134, 72), fill=(255, 236, 120))
-        draw.ellipse((186, 68, 190, 72), fill=(180, 230, 255))
-        draw.ellipse((158, 136, 162, 140), fill=(255, 236, 120))
-    whiskers(draw)
+def kau(draw, x, y, w, h, aktiv):
+    fill = (90, 210, 255) if aktiv else (214, 226, 236)
+    edge = (230, 250, 255) if aktiv else (160, 180, 198)
+    groove = (40, 120, 160) if aktiv else (176, 192, 208)
+    draw.rounded_rectangle((x, y, x + w - 1, y + h - 1), 2, fill=fill, outline=edge)
+    draw.line((x + 2, y + h // 2, x + w - 3, y + h // 2), fill=groove)
 
 
-def brush(draw, q, wobble=0):
-    hx = 108 if q in (0, 2) else 192
-    hy = 80 if q <= 1 else 114
-    hx += wobble
-    if q in (0, 2):
-        draw.rounded_rectangle((hx - 28, hy + 8, hx + 2, hy + 14), 2, fill=(64, 176, 255))
-        draw.rounded_rectangle((hx - 2, hy, hx + 18, hy + 18), 4, fill=(255, 255, 255))
-        draw.rectangle((hx + 2, hy + 3, hx + 6, hy + 15), fill=(170, 226, 255))
-        draw.rectangle((hx + 10, hy + 3, hx + 14, hy + 15), fill=(170, 226, 255))
+def gebiss(draw, schritt, fertig=False):
+    offen = fertig or schritt < 0 or schritt < 4
+    oben = fertig or schritt in (0, 2, 4)
+    unten = fertig or schritt in (1, 3, 5)
+    left = tooth_left()
+    if offen:
+        draw.rounded_rectangle((100, 30, 219, 151), 28, fill=(232, 112, 128))
+        draw.rounded_rectangle((112, 40, 207, 141), 22, fill=(78, 28, 46))
+        draw.rounded_rectangle((116, 42, 203, 59), 8, fill=(236, 108, 126))
+        draw.rounded_rectangle((116, 122, 203, 137), 8, fill=(236, 108, 126))
+        for i in range(N_TEETH):
+            x = left + i * (TW + TGAP)
+            front(draw, x, 48, TW, 12, oben)
+            kau(draw, x - 1, 58, TW + 2, 16, oben)
+            kau(draw, x - 1, 100, TW + 2, 16, unten)
+            front(draw, x, 114, TW, 12, unten)
     else:
-        draw.rounded_rectangle((hx + 18, hy + 8, hx + 48, hy + 14), 2, fill=(64, 176, 255))
-        draw.rounded_rectangle((hx, hy, hx + 20, hy + 18), 4, fill=(255, 255, 255))
-        draw.rectangle((hx + 4, hy + 3, hx + 8, hy + 15), fill=(170, 226, 255))
-        draw.rectangle((hx + 12, hy + 3, hx + 16, hy + 15), fill=(170, 226, 255))
+        draw.rounded_rectangle((100, 40, 219, 143), 28, fill=(232, 112, 128))
+        draw.rounded_rectangle((112, 50, 207, 133), 22, fill=(78, 28, 46))
+        draw.rounded_rectangle((116, 52, 203, 71), 8, fill=(236, 108, 126))
+        draw.rounded_rectangle((116, 112, 203, 127), 8, fill=(236, 108, 126))
+        for i in range(N_TEETH):
+            x = left + i * (TW + TGAP)
+            front(draw, x, 64, TW, 26, oben)
+            front(draw, x, 90, TW, 26, unten)
 
 
-def header(draw, zeit, hinweis, col):
-    fnt = font(16)
-    small = font(11)
-    tw = draw.textlength(zeit, font=fnt)
-    draw.text(((320 - tw) / 2, 14), zeit, fill=(255, 255, 255), font=fnt)
-    if hinweis:
-        draw.text((18, 18), hinweis, fill=col, font=small)
+def brush_head(draw, x, y, quer):
+    borste = (170, 226, 255)
+    if quer:
+        draw.rounded_rectangle((x, y, x + 27, y + 13), 3, fill=(255, 255, 255))
+        for dx in (4, 12, 20):
+            draw.rectangle((x + dx, y + 3, x + dx + 3, y + 10), fill=borste)
+    else:
+        draw.rounded_rectangle((x, y, x + 15, y + 21), 3, fill=(255, 255, 255))
+        for dy in (4, 10, 16):
+            draw.rectangle((x + 3, y + dy, x + 12, y + dy + 2), fill=borste)
+
+
+def brush(draw, schritt, wobble=0):
+    if schritt < 0:
+        schritt = 0
+    w = wobble
+    griff = (64, 176, 255)
+    if schritt == 0:
+        draw.rounded_rectangle((74 + w, 64, 113 + w, 69), 2, fill=griff)
+        brush_head(draw, 112 + w, 60, True)
+    elif schritt == 1:
+        draw.rounded_rectangle((74 + w, 106, 113 + w, 111), 2, fill=griff)
+        brush_head(draw, 112 + w, 102, True)
+    elif schritt == 2:
+        draw.rounded_rectangle((156 + w, 84, 161 + w, 113), 2, fill=griff)
+        brush_head(draw, 148 + w, 74, False)
+    elif schritt == 3:
+        draw.rounded_rectangle((156 + w, 60, 161 + w, 89), 2, fill=griff)
+        brush_head(draw, 148 + w, 88, False)
+    elif schritt == 4:
+        draw.rounded_rectangle((196 + w, 74, 241 + w, 79), 2, fill=griff)
+        brush_head(draw, 168 + w, 66, True)
+    else:
+        draw.rounded_rectangle((196 + w, 102, 241 + w, 107), 2, fill=griff)
+        brush_head(draw, 168 + w, 94, True)
 
 
 def tile_zahn(kind):
+    if kind == "cheer":
+        gif = Image.open(os.path.join(ROOT, "assets", "gif", "cheer_stars.gif"))
+        gif.seek(min(8, gif.n_frames - 1))
+        return mask_corners(gif.convert("RGB"))
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    if kind == "start":
-        draw_edge(d, 1.0, (70, 210, 255), True)
-        gebiss(d, -1, False)
-        header(d, "3:00", "gleich gehts los", (160, 200, 220))
-    elif kind == "t40":
-        draw_edge(d, 140 / 180, (70, 210, 255), True)
-        gebiss(d, 0, False)
-        brush(d, 0, 2)
-        header(d, "2:20", "oben links", (170, 210, 230))
-    elif kind == "t110":
-        draw_edge(d, 70 / 180, (70, 210, 255), True)
-        gebiss(d, 2, False)
-        brush(d, 2, -2)
-        header(d, "1:10", "unten links", (170, 210, 230))
-    else:
-        draw_edge(d, 0.0, (120, 255, 170), True)
-        gebiss(d, -1, True)
-        header(d, "0:00", "Fertig!", (120, 255, 170))
+    states = {
+        "start": (1.0, 0, True, 0),
+        "kau_oben": (165 / 180, 0, True, 2),
+        "kau_unten": (135 / 180, 1, True, -2),
+        "innen_oben": (105 / 180, 2, True, 1),
+        "aussen_unten": (15 / 180, 5, True, -1),
+    }
+    frac, schritt, mit_buerste, wobble = states[kind]
+    draw_edge(d, frac, (70, 210, 255), True)
+    gebiss(d, schritt, False)
+    if mit_buerste:
+        brush(d, schritt, wobble)
     return mask_corners(img)
 
 
@@ -272,26 +277,21 @@ def bar_inside_glass(tile):
             if (x < r or x >= w - r) and (y < r or y >= h - r):
                 cx = r if x < r else w - 1 - r
                 cy = r if y < r else h - 1 - r
-                if (x - cx) ** 2 + (y - cy) ** 2 > (r - 1) * (r - 1):
+                if (x - cx) ** 2 + (y - cy) ** 2 > r * r:
                     bad += 1
     return bad
 
 
 def main():
-    zahn = [tile_zahn(k) for k in ("start", "t40", "t110", "done")]
+    zahn = [tile_zahn(k) for k in ("start", "kau_oben", "kau_unten", "innen_oben", "aussen_unten", "cheer")]
     timers = [tile_timer(0.95, "9:30  95%"), tile_timer(1.0, "10:00  100%")]
-    for name, tile in zip(("start", "t40", "t110", "done", "95", "100"), zahn + timers):
+    for name, tile in zip(("start", "kau_oben", "kau_unten", "innen_oben", "aussen_unten", "95", "100"), zahn[:5] + timers):
         bad = bar_inside_glass(tile)
         print(name, "corner hits", bad)
         if bad:
             raise SystemExit("bar leaves the visible glass in " + name)
-    sheet(zahn, ["Start", "0:40", "1:50", "Fertig"], OUT)
+    sheet(zahn, ["Start", "Kauflächen oben", "Kauflächen unten", "Innen oben", "Außen unten", "Cheer"], OUT)
     sheet(timers, ["10 min 95%", "10 min 100%"], TIMER_OUT)
-    panel_sheet(
-        zahn + timers,
-        ["Start", "0:40", "1:50", "Fertig", "95%", "100%"],
-        os.path.join(os.path.dirname(OUT) or ".", "panel_172x320_preview.png"),
-    )
 
 
 if __name__ == "__main__":

@@ -25,20 +25,45 @@ MULTI = ("SCH", "CH", "AU", "EI", "EU")
 
 CHART = UNITS[:29]
 WEITERE = UNITS[29:]
+# Factory default until NVS has a saved mask: Schreib-Ufo vowels plus M L S W R N P.
+DEFAULT = ["O", "I", "U", "A", "E", "M", "L", "S", "W", "R", "N", "P"]
 
 
 def load_words():
     text = open(WOERTER, encoding="utf-8").read()
     block = re.search(r"const Wort WOERTER\[\]\s*=\s*\{([\s\S]*?)\};", text).group(1)
     words = []
-    for m in re.finditer(
-        r'\{\s*\{\s*"([^"]+)"\s*,\s*(?:"([^"]+)"|nullptr)\s*,\s*(?:"([^"]+)"|nullptr)\s*,\s*(?:"([^"]+)"|nullptr)\s*\}\s*,\s*([1234])\s*\}',
-        block,
-    ):
-        parts = [g for g in m.groups()[:4] if g]
-        n = int(m.group(5))
-        words.append((parts, n))
+    for ln in block.splitlines():
+        if not ln.strip().startswith("{"):
+            continue
+        parts = re.findall(r'"([^"]*)"', ln)
+        n_m = re.search(r"\}\s*,\s*([1234])\s*\}", ln)
+        if not parts or not n_m:
+            raise SystemExit(f"unparsed word line: {ln}")
+        words.append((parts, int(n_m.group(1))))
     return words
+
+
+def syllable_nuclei(word: str) -> int:
+    """Count spoken nuclei. Diphthongs and long vowels are one nucleus; qu-u is not."""
+    s = word.casefold().replace("ß", "ss")
+    digraphs = ("äu", "au", "ei", "eu", "ai", "ie", "aa", "ee", "oo", "ou")
+    vowels = set("aeiouäöü")
+    i = 0
+    n = 0
+    while i < len(s):
+        if s[i] == "q" and i + 1 < len(s) and s[i + 1] == "u":
+            i += 2
+            continue
+        if s.startswith(digraphs, i):
+            n += 1
+            i += 2
+            continue
+        ch = s[i]
+        if ch in vowels or (ch == "y" and i > 0):
+            n += 1
+        i += 1
+    return n
 
 
 def fold_char(ch: str) -> str:
@@ -134,6 +159,35 @@ def word_matches(parts: list[str], mask: int, smin: int, smax: int, art: str) ->
     return True
 
 
+def quatsch_moeglich() -> int:
+    """Count distinct Quatsch words the firmware can build for the factory mask.
+
+    Default syllable art is mittel: one onset consonant, one vowel, optional coda.
+    """
+    vowels = ["o", "i", "u", "a", "e"]
+    cons = ["m", "l", "s", "w", "r", "n", "p"]
+    syls = [c + v for c in cons for v in vowels]
+    syls += [c + v + d for c in cons for v in vowels for d in cons]
+    blocked = (
+        "SEX", "PORN", "NAZI", "HITLER", "ARSCH", "FICK", "FOTZE", "HURE",
+        "SCHEISS", "SCHEISSE", "KACKE", "PISSE", "TITTEN", "SCHWUL", "NEGER",
+    )
+
+    def allowed(word: str) -> bool:
+        fold = word.upper()
+        return not any(b in fold for b in blocked)
+
+    total = sum(1 for s in syls if allowed(s))
+    for a in syls:
+        for b in syls:
+            if allowed(a + b):
+                total += 1
+            for c in syls:
+                if allowed(a + b + c):
+                    total += 1
+    return total
+
+
 def main() -> int:
     words = load_words()
     errors = []
@@ -153,19 +207,20 @@ def main() -> int:
                 errors.append(f"unparsable syllable {syl} in {word}")
             if classify_syllable(syl) is None:
                 errors.append(f"unclassified {syl} in {word}")
+        nuclei = syllable_nuclei(word)
+        if nuclei < 1:
+            errors.append(f"no syllable nucleus {word}")
+        elif nuclei == 1 and (n != 1 or len(parts) != 1):
+            errors.append(f"one-syllable word is split {word}: {parts}")
+        elif nuclei != 1 and (n < 2 or len(parts) < 2):
+            errors.append(f"missing syllable split {word}")
 
     print(f"Woerter: {len(words)}")
-    if errors:
-        print("FEHLER:")
-        for e in errors[:40]:
-            print(" ", e)
-        print(f"  ({len(errors)} gesamt)")
-    else:
-        print("Silben-Splits: ok, keine Duplikate")
 
     few = ["M", "L", "A", "O", "I", "E", "U", "N", "R", "S", "T", "H"]
     samples = [
-        ("Standard Karte an, Weitere aus, 1–3 mittel", mask_from(CHART), 1, 3, "mittel"),
+        ("Werkseinstellung O I U A E + M L S W R N P, 1–3 mittel", mask_from(DEFAULT), 1, 3, "mittel"),
+        ("Ganze Tafel an, Weitere aus, 1–3 mittel", mask_from(CHART), 1, 3, "mittel"),
         ("Alles an, 1–3 mittel", mask_from(UNITS), 1, 3, "mittel"),
         ("Wenig Buchstaben ML A O I E U N R S T H, 1–3 mittel", mask_from(few), 1, 3, "mittel"),
         ("Wenig Buchstaben, nur kurz", mask_from(few), 1, 3, "kurz"),
@@ -177,6 +232,28 @@ def main() -> int:
     for name, mask, smin, smax, art in samples:
         c = sum(1 for parts, n in words if word_matches(parts, mask, smin, smax, art))
         print(f"  {c:4d}  {name}")
+
+    default_mask = mask_from(DEFAULT)
+    matched = []
+    for parts, _n in words:
+        if not word_matches(parts, default_mask, 1, 3, "mittel"):
+            continue
+        for syl in parts:
+            units = parse_units(syl) or []
+            if any(u not in DEFAULT for u in units):
+                errors.append(f"default match uses a letter outside the mask: {''.join(parts)}")
+        matched.append("-".join(parts))
+    print(f"Werkseinstellung: {len(matched)} echte Wörter")
+    print("Beispiele:", ", ".join(matched[:10]))
+    print(f"Werkseinstellung: {quatsch_moeglich()} Quatschwörter, 1–3 Silben, mittel")
+
+    if errors:
+        print("FEHLER:")
+        for e in errors[:40]:
+            print(" ", e)
+        print(f"  ({len(errors)} gesamt)")
+    else:
+        print("Silben-Splits: ok, keine Duplikate")
 
     # Document a few classification examples
     print("Silbenart-Beispiele:")

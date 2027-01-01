@@ -5,13 +5,24 @@
 
 // Shared perimeter timer for the 320x172 landscape canvas.
 // The ST7789 panel is 172x320 native. LBS147TC-IF15 rounds the glass
-// with R2.30 mm. At 0.1011 mm/px that is 23 px, so the stroke stays
-// inside a concentric 16 px radius with 2 px of thickness.
+// with R2.30 mm. At 0.1011 mm/px that is 23 px. Straight edges sit
+// close to the panel edge; the corner arc stays concentric with the
+// glass, centerline radius 19, stroke thickness 2, outer radius 21.
 
 extern Arduino_Canvas *gfx;
 
 static const int EDGE_N = 900;
 static const int EDGE_THICK = 2;
+static const int EDGE_R = 19;
+static const int EDGE_CX_L = 4;
+static const int EDGE_CX_R = 316;
+static const int EDGE_CY_T = 4;
+static const int EDGE_CY_B = 168;
+// Innermost bar pixels, then 8 px clear margin for reading and math.
+static const int EDGE_INNER_L = EDGE_CX_L + EDGE_THICK;
+static const int EDGE_INNER_R = EDGE_CX_R - EDGE_THICK;
+static const int LESE_SAFE_L = EDGE_INNER_L + 9;
+static const int LESE_SAFE_R = EDGE_INNER_R - 9;
 static int edgeFrom = -1;
 static int edgeTo = -1;
 static uint16_t edgeCol = 0;
@@ -21,7 +32,7 @@ inline void edgeProgressInvalidate() { edgeDirty = true; }
 
 static uint16_t edgeTrackCol() { return rgb(28, 34, 46); }
 
-static const float EDGE_ARC = 3.14159265f * 16.0f / 2.0f; // 25.1327
+static const float EDGE_ARC = 3.14159265f * 19.0f / 2.0f;
 static const float EDGE_TOP_R = 136.0f;   // top center -> right corner
 static const float EDGE_SIDE = 125.0f;
 static const float EDGE_BOTTOM = 273.0f;
@@ -35,19 +46,19 @@ static void edgePoint(float d, int &x, int &y) {
   if (d > EDGE_LEN) d = EDGE_LEN;
   auto arc = [&](float cx, float cy, float a0, float sweep, float u) {
     float a = a0 + sweep * u;
-    x = (int)lroundf(cx + cosf(a) * 16.0f);
-    y = (int)lroundf(cy + sinf(a) * 16.0f);
+    x = (int)lroundf(cx + cosf(a) * (float)EDGE_R);
+    y = (int)lroundf(cy + sinf(a) * (float)EDGE_R);
   };
   if (d < EDGE_TOP_R) {
     x = (int)lroundf(160.0f + d);
-    y = 7;
+    y = EDGE_CY_T;
     return;
   }
   d -= EDGE_TOP_R;
   if (d < EDGE_ARC) { arc(296, 23, -1.5707963f, 1.5707963f, d / EDGE_ARC); return; }
   d -= EDGE_ARC;
   if (d < EDGE_SIDE) {
-    x = 312;
+    x = EDGE_CX_R;
     y = (int)lroundf(23.0f + d);
     return;
   }
@@ -56,14 +67,14 @@ static void edgePoint(float d, int &x, int &y) {
   d -= EDGE_ARC;
   if (d < EDGE_BOTTOM) {
     x = (int)lroundf(296.0f - d);
-    y = 164;
+    y = EDGE_CY_B;
     return;
   }
   d -= EDGE_BOTTOM;
   if (d < EDGE_ARC) { arc(23, 148, 1.5707963f, 1.5707963f, d / EDGE_ARC); return; }
   d -= EDGE_ARC;
   if (d < EDGE_SIDE) {
-    x = 7;
+    x = EDGE_CX_L;
     y = (int)lroundf(148.0f - d);
     return;
   }
@@ -71,7 +82,7 @@ static void edgePoint(float d, int &x, int &y) {
   if (d < EDGE_ARC) { arc(23, 23, 3.14159265f, 1.5707963f, d / EDGE_ARC); return; }
   d -= EDGE_ARC;
   x = (int)lroundf(23.0f + d);
-  y = 7;
+  y = EDGE_CY_T;
 }
 
 static int edgeSteps(float fraction) {

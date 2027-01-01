@@ -1,51 +1,60 @@
 #!/usr/bin/env python3
-"""Small reading preview: a real word and a Quatsch word with the star marker."""
+"""Reading preview: syllable colors for umlauts, ß, one-syllable words, and Quatsch."""
 
 from __future__ import annotations
 
 import os
 import sys
-from PIL import Image, ImageDraw, ImageFont
+
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import render_lese_rand_preview as rr
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "lese_preview.png")
+SCALE = 2
 
 
-def font(size):
-    for p in (
-        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.isfile(p):
-            return ImageFont.truetype(p, size)
-    return ImageFont.load_default()
-
-
-def tile(parts, quatsch=False):
-    img = Image.new("RGB", (320, 172), (0, 0, 0))
-    d = ImageDraw.Draw(img)
-    f = font(54)
-    colors = [(255, 196, 70)] if quatsch else [(80, 185, 255), (255, 105, 105)]
-    widths = [d.textlength(p, font=f) for p in parts]
-    total = sum(widths) + 8 * (len(parts) - 1)
-    x = (320 - total) / 2
-    y = 48
-    for i, p in enumerate(parts):
-        col = colors[0] if quatsch else colors[i % 2]
-        d.text((x, y), p, fill=col, font=f)
-        x2 = x + widths[i]
-        d.arc((x + 4, y + 58, x2 - 4, y + 92), 10, 170, fill=col, width=4)
-        x = x2 + 8
-    if quatsch:
-        d.regular_polygon((304, 16, 7), 4, rotation=45, fill=(255, 214, 90))
-    d.rectangle((0, 0, 180, 4), fill=(255, 196, 40))
+def with_star(img: Image.Image) -> Image.Image:
+    draw = ImageDraw.Draw(img)
+    sx, sy = 286, 28
+    draw.polygon([(sx, sy - 6), (sx - 3, sy + 2), (sx + 3, sy + 2)], fill=(255, 214, 90))
+    draw.polygon([(sx, sy + 6), (sx - 3, sy - 2), (sx + 3, sy - 2)], fill=(255, 214, 90))
     return img
 
 
 def main():
-    sheet = Image.new("RGB", (660, 192), (40, 40, 46))
-    sheet.paste(tile(["Kä", "se"]), (10, 10))
-    sheet.paste(tile(["Schu", "lo"], quatsch=True), (340, 10))
+    samples = [
+        (["Kä", "se"], "Käse", False),
+        (["hei", "ßen"], "heißen", False),
+        (["schlie", "ßen"], "schließen", False),
+        (["Buch"], "Buch", False),
+        (["Pa", "pa"], "Papa", False),
+        (["Ma", "lo"], "Quatsch Malo", True),
+        (["Schmet", "ter", "ling"], "Schmetterling", False),
+    ]
+    tiles = []
+    for parts, label, quatsch in samples:
+        img, name = rr.tile(parts)
+        if quatsch:
+            img = with_star(img)
+        tiles.append((img, f"{label}  {name}"))
+        print(label, name)
+
+    cols = 4
+    rows = (len(tiles) + cols - 1) // cols
+    cell_w = rr.W * SCALE + 16
+    cell_h = rr.H * SCALE + 28
+    sheet = Image.new("RGB", (12 + cols * cell_w, 12 + rows * cell_h), (18, 18, 22))
+    draw = ImageDraw.Draw(sheet)
+    for i, (img, label) in enumerate(tiles):
+        c, r = i % cols, i // cols
+        x = 12 + c * cell_w
+        y = 8 + r * cell_h
+        draw.text((x, y), label, fill=(230, 234, 240))
+        sheet.paste(img.resize((rr.W * SCALE, rr.H * SCALE), Image.Resampling.NEAREST), (x, y + 18))
+    os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     sheet.save(OUT)
     print("wrote", OUT)
 
