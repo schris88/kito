@@ -44,7 +44,7 @@ Die einzige Taste ist das linke Ohr (`BOOT`, `GPIO9`).
 
 ## Lesespiel
 
-![Lesen: Silbenfarben, Umlaute, ß, ein silbiges Wort und Quatschwort mit Stern](docs/lese_preview.png)
+![Lesen: Silbenfarben, Umlaute, ß, ein silbiges Wort und ein Quatschwort](docs/lese_preview.png)
 
 ![10-Minuten-Randbalken bei 95 % und 100 %](docs/timer_edge_preview.png)
 
@@ -58,7 +58,7 @@ Filter im Portal, gespeichert in NVS `kito_cfg`:
 
 - Einheiten der Schreib-Ufo-Tafel, frei schaltbar. Ein frisches Gerät, und das Portal vor dem ersten Speichern, hat nur die Vokale O I U A E und die Konsonanten M L S W R N P an. Doppellaute, Umlaute, die übrigen Konsonanten und Weitere sind aus. Bereits gespeicherte Geräte behalten ihre Auswahl.
 - Silbenzahl min/max (Standard 1–3) und Silbenart kurz / mittel / lang (Standard mittel).
-- Quatschwörter: aus, ein bisschen, viel oder nur Quatsch. Standard: ein bisschen. Ein Stern markiert Quatschwörter. Echte Wörter und Quatschwörter nutzen dieselben blauen und roten Silben.
+- Quatschwörter: aus, ein bisschen, viel oder nur Quatsch. Standard: ein bisschen. Echte Wörter und Quatschwörter sehen gleich aus und nutzen dieselben blauen und roten Silben.
 
 Passt kein echtes Wort und fehlen Vokal oder Konsonant, zeigt Kito einen Hinweis. Sonst füllen Quatschwörter auf.
 

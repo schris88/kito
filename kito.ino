@@ -956,13 +956,6 @@ void zeichneWort() {
     curX += sylW[i] + lf.sylGap;
   }
 
-  if (aktuellesQuatsch) {
-    // Small star: parents can see it is a nonsense word, children just see a mark.
-    int sx = 286, sy = 28;
-    gfx->fillTriangle(sx, sy - 6, sx - 3, sy + 2, sx + 3, sy + 2, rgb(255, 214, 90));
-    gfx->fillTriangle(sx, sy + 6, sx - 3, sy - 2, sx + 3, sy - 2, rgb(255, 214, 90));
-  }
-
   gfx->setFont(NULL);
   zeichneLeseBalken(millis(), true);
 }

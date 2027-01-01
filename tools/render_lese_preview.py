@@ -16,29 +16,19 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "lese_pre
 SCALE = 2
 
 
-def with_star(img: Image.Image) -> Image.Image:
-    draw = ImageDraw.Draw(img)
-    sx, sy = 286, 28
-    draw.polygon([(sx, sy - 6), (sx - 3, sy + 2), (sx + 3, sy + 2)], fill=(255, 214, 90))
-    draw.polygon([(sx, sy + 6), (sx - 3, sy - 2), (sx + 3, sy - 2)], fill=(255, 214, 90))
-    return img
-
-
 def main():
     samples = [
-        (["Kä", "se"], "Käse", False),
-        (["hei", "ßen"], "heißen", False),
-        (["schlie", "ßen"], "schließen", False),
-        (["Buch"], "Buch", False),
-        (["Pa", "pa"], "Papa", False),
-        (["Ma", "lo"], "Quatsch Malo", True),
-        (["Schmet", "ter", "ling"], "Schmetterling", False),
+        (["Kä", "se"], "Käse"),
+        (["hei", "ßen"], "heißen"),
+        (["schlie", "ßen"], "schließen"),
+        (["Buch"], "Buch"),
+        (["Pa", "pa"], "Papa"),
+        (["Ma", "lo"], "Quatsch Malo"),
+        (["Schmet", "ter", "ling"], "Schmetterling"),
     ]
     tiles = []
-    for parts, label, quatsch in samples:
+    for parts, label in samples:
         img, name = rr.tile(parts)
-        if quatsch:
-            img = with_star(img)
         tiles.append((img, f"{label}  {name}"))
         print(label, name)
 
