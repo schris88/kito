@@ -88,7 +88,7 @@ Zusätzlich:
 
 - **Silben pro Wort:** Minimum und Maximum 1–4, Standard 1–3.
 - **Silbenlänge:** kurz = nur offene Silben wie Ma, O, Schu, Rei. mittel = zusätzlich geschlossene Silben mit einem Endkonsonanten wie Mal, Tisch. lang = auch Konsonantenhäufungen wie Blu, Stra. Ein Dehnungs-h direkt nach dem Vokal zählt nicht als Endkonsonant (`Hah`). Doppelte Konsonanten bleiben in ihrer Silbe (`Son-ne` = `Son` + `ne`).
-- **Quatschwörter:** aus / ein bisschen / viel / nur Quatschwörter. Standard ist ein bisschen (etwa jedes vierte Wort). Ein kleiner Stern oben rechts markiert ein Quatschwort. Die Silben sind wie bei echten Wörtern abwechselnd blau und rot. Wenn zu wenige echte Wörter passen, füllt Kito mit Quatschwörtern auf, sofern mindestens ein Vokal und ein Konsonant an sind. Sonst erscheint ein Hinweis, die Buchstaben am Handy einzustellen.
+- **Quatschwörter:** aus / ein bisschen / viel / nur Quatschwörter. Standard ist ein bisschen (etwa jedes vierte Wort). Quatschwörter sehen genau wie echte Wörter aus. Die Silben sind abwechselnd blau und rot. Wenn zu wenige echte Wörter passen, füllt Kito mit Quatschwörtern auf, sofern mindestens ein Vokal und ein Konsonant an sind. Sonst erscheint ein Hinweis, die Buchstaben am Handy einzustellen.
 
 Die Seite zeigt live, wie viele echte Wörter zur aktuellen Auswahl passen.
 
