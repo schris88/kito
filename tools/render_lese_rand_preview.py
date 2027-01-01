@@ -101,14 +101,11 @@ def draw_bar(img, fraction):
 
 def tile(parts):
     font_data = []
-    for name, gap, arc in fit.FONTS:
+    for name, gap, arc, _cap, _ag, _ad in fit.FONTS:
         font_data.append((fit.load_glyphs(name), gap, arc, name))
     fi, _width = fit.choose(font_data, parts)
-    name, gap, arc_r = fit.FONTS[fi]
+    name, gap, arc_r, cap, arc_gap, arc_depth = fit.FONTS[fi]
     data, glyphs = load_font(name)
-    cap = {"ReadingFont116": 85, "ReadingFont98": 72, "ReadingFont84": 62, "ReadingFont70": 52, "ReadingFont64": 46, "ReadingFont42": 29}[name]
-    arc_gap = 10 if fi < 4 else (8 if fi == 4 else 6)
-    arc_depth = 26 if fi < 2 else (25 if fi == 2 else (24 if fi == 3 else (20 if fi == 4 else 14)))
     img = Image.new("RGB", (W, H), (0, 0, 0))
     draw_bar(img, 0.62)
     left, right = fit.line_span(font_data[fi][0], parts, gap, arc_r)
@@ -143,17 +140,33 @@ def tile(parts):
 def main():
     tiles = []
     labels = []
-    for parts, label in ((["Mär", "chen"], "Märchen"), (["Schmet", "ter", "ling"], "Schmetterling")):
+    for parts, label in (
+        (["Mär", "chen"], "Märchen"),
+        (["Schmet", "ter", "ling"], "Schmetterling"),
+        (["Run", "na", "nal"], "Runnanal"),
+        (["Um", "ar", "men"], "Umarmen"),
+        (["La", "ma"], "Lama"),
+        (["I", "gel"], "Igel"),
+        (["Li", "la"], "Lila"),
+        (["Ball"], "Ball"),
+        (["Il", "la"], "Illa"),
+    ):
         img, name = tile(parts)
         tiles.append(img)
         labels.append(f"{label}  {name}")
         print(label, name)
-    sheet = Image.new("RGB", (20 + len(tiles) * (W * SCALE + 16), 36 + H * SCALE), (18, 18, 22))
+    cols = 3
+    rows = (len(tiles) + cols - 1) // cols
+    cell_w = W * SCALE + 16
+    cell_h = H * SCALE + 28
+    sheet = Image.new("RGB", (12 + cols * cell_w, 12 + rows * cell_h), (18, 18, 22))
     draw = ImageDraw.Draw(sheet)
     for i, (img, label) in enumerate(zip(tiles, labels)):
-        x = 12 + i * (W * SCALE + 16)
-        draw.text((x, 8), label, fill=(230, 234, 240))
-        sheet.paste(img.resize((W * SCALE, H * SCALE), Image.Resampling.NEAREST), (x, 28))
+        c, r = i % cols, i // cols
+        x = 8 + c * cell_w
+        y = 8 + r * cell_h
+        draw.text((x, y), label, fill=(230, 234, 240))
+        sheet.paste(img.resize((W * SCALE, H * SCALE), Image.Resampling.NEAREST), (x, y + 18))
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     sheet.save(OUT)
     print("wrote", OUT)

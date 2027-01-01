@@ -25,6 +25,11 @@ def main():
         (["Pa", "pa"], "Papa"),
         (["Ma", "lo"], "Quatsch Malo"),
         (["Schmet", "ter", "ling"], "Schmetterling"),
+        (["La", "ma"], "Lama"),
+        (["I", "gel"], "Igel"),
+        (["Li", "la"], "Lila"),
+        (["Ball"], "Ball"),
+        (["Il", "la"], "Illa"),
     ]
     tiles = []
     for parts, label in samples:
